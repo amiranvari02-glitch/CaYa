@@ -7,9 +7,57 @@
 <link rel="stylesheet" href="styles.css?v=8">
 <style>
 .services-content{max-width:1500px}
+a.nav-item{text-decoration:none}
+.page-actions{display:flex;gap:10px;flex-shrink:0}
+.notice{background:#f3e6ef;color:#6d0f47;border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.5;margin-bottom:20px}
+.notice.warn{background:#fff4e0;color:#7a4a00}
+.banner{border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.5;margin-bottom:16px}
+.banner[hidden]{display:none}
+.banner.ok{background:#e8f5ec;color:#17603a}
+.banner.err{background:#fdecef;color:#8a1230}
+.count{font-size:11px;color:#777d89;margin:8px 2px 0}
+.nr{color:#8a8e99}
+.status-badge.inactive{background:#eceef2;color:#5b6070}
+.row-actions{display:flex;gap:14px;white-space:nowrap}
+.row-actions .link-btn{font-size:12px}
+.section+.section{margin-top:34px;padding-top:28px;border-top:1px solid #e6e6ea}
+
 .modal{display:none;position:fixed;inset:0;background:rgba(8,9,12,.5);align-items:center;justify-content:center;padding:20px;z-index:20}
-.modal-card{background:#fff;width:min(620px,100%);border-radius:14px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
-.modal-card h2{margin:0 0 20px}.field{margin-bottom:16px}.field label{display:block;font-weight:700;font-size:12px;margin-bottom:7px}.field input,.field textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #d4d8df;border-radius:8px;font:inherit}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.modal.open{display:flex}
+.modal-card{background:#fff;width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:14px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.modal-card:focus{outline:none}
+.modal-card h2{margin:0 0 6px;font-size:20px}
+.modal-card h4{margin:22px 0 12px;font-size:13px}
+.modal-sub{margin:0 0 18px;color:#6c717d;font-size:12px;line-height:1.5}
+.modal-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 16px}
+.field{margin:0}
+.field.wide{grid-column:1/-1}
+.field label{display:block;font-weight:700;font-size:12px;margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #d4d8df;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#161820}
+.field textarea{resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#d1007a;box-shadow:0 0 0 3px rgba(209,0,122,.10)}
+.hint{font-size:11px;color:#6c717d;margin-top:5px;line-height:1.5}
+.req{color:#b00066}
+.section-note{font-size:11px;color:#6c717d;margin:-4px 0 12px;line-height:1.5}
+.form-error{background:#fdecef;border:1px solid #f3b8c4;color:#8a1230;border-radius:8px;padding:10px 14px;font-size:12px;margin-bottom:16px;line-height:1.5}
+.form-error[hidden]{display:none}
+.form-error ul{margin:0;padding-left:18px}
+.revision-box{margin-top:22px;padding:14px;border:1px solid #e1e1e6;border-radius:8px;background:#fbfbfc}
+.revision-box p{margin:0 0 10px;font-size:12px;color:#6c717d;line-height:1.5}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.meta span{border:1px solid #e5e7eb;border-radius:999px;padding:4px 10px;font-size:12px;background:#fff}
+.kv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px;margin:0}
+.kv-grid>div{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;background:#fbfbfc}
+.kv-grid dt{font-size:11px;color:#7b808b;margin-bottom:5px}
+.kv-grid dd{margin:0;font-size:13px;font-weight:600;color:#111318;overflow-wrap:anywhere}
+.kv-grid .wide{grid-column:1/-1}
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th,.mini-table td{text-align:left;padding:9px 8px;border-bottom:1px solid #e6e6ea;vertical-align:top}
+.mini-table th{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#777c89;background:#fafafd}
+.chg{margin:6px 0 0;padding-left:16px;color:#4b5060}
+.plain-list{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+@media(max-width:700px){.modal-grid,.kv-grid{grid-template-columns:1fr}.modal-card{padding:20px}}
 </style>
 </head>
 <body>
@@ -44,38 +92,593 @@
 <header class="topbar"><div><span class="eyebrow">ASSET INTEGRITY MANAGEMENT</span><h1>Services &amp; Fluids</h1></div><div class="topbar-actions"><span class="environment">DEVELOPMENT</span><span class="topbar-status"><span class="status-dot"></span>Caya MVP</span></div></header>
 <section class="content services-content">
 <div class="page-panel">
-<div class="equipment-header"><div><h2>Services &amp; Fluids</h2><p class="placeholder">Controlled engineering master data. Service and Fluid are separate objects.</p></div></div>
+<div class="equipment-header">
+  <div><h2>Services &amp; Fluids</h2><p class="placeholder">Controlled engineering master data. A fluid is the substance; a service is where and how that fluid is handled. Equipment will reference a service.</p></div>
+  <div class="page-actions"><button class="secondary-btn" type="button" data-action="export">Export data</button><button class="secondary-btn" type="button" data-action="import">Import data</button><input type="file" id="import-file" accept="application/json,.json" hidden></div>
+</div>
+<div class="notice" id="storage-notice">Development mode: records are saved in this browser only. Use Export data to keep a backup or to move the data to another computer.</div>
+<div class="banner" id="page-message" role="status" hidden></div>
+
 <div class="section">
-<div class="equipment-header"><div><h3>Fluid Database</h3><p class="placeholder">Fluid names are user-defined.</p></div><button class="primary-btn" id="add-fluid">+ Add Fluid</button></div>
-<div class="equipment-toolbar"><input id="fluid-search" class="search-input" placeholder="Search fluid by name..."></div>
-<div id="fluid-list"></div>
+  <div class="equipment-header"><div><h3>Fluid Database</h3><p class="placeholder">Fluid names are user-defined. Every change creates a new revision and the earlier revisions stay in the history.</p></div><button class="primary-btn" type="button" data-action="add-fluid">+ Add Fluid</button></div>
+  <div class="equipment-toolbar">
+    <input id="fluid-search" class="search-input" type="search" placeholder="Search fluid by ID, name or category..." aria-label="Search fluids">
+    <select id="fluid-category" class="filter-select" aria-label="Filter fluids by category"></select>
+    <select id="fluid-status" class="filter-select" aria-label="Filter fluids by status"><option value="">All Statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+  </div>
+  <div id="fluid-list"></div>
+  <p class="count" id="fluid-count"></p>
 </div>
+
 <div class="section">
-<div class="equipment-header"><div><h3>Services</h3><p class="placeholder">Services will reference fluids from the Fluid Database.</p></div><button class="primary-btn" id="add-service">+ Add Service</button></div>
-<div class="empty-state">No service records yet.</div>
+  <div class="equipment-header"><div><h3>Services</h3><p class="placeholder">Each service references one fluid from the Fluid Database and holds its typical operating conditions and process indicators.</p></div><button class="primary-btn" type="button" data-action="add-service">+ Add Service</button></div>
+  <div class="equipment-toolbar">
+    <input id="service-search" class="search-input" type="search" placeholder="Search service by ID, name, fluid or unit..." aria-label="Search services">
+    <select id="service-fluid" class="filter-select" aria-label="Filter services by fluid"></select>
+    <select id="service-status" class="filter-select" aria-label="Filter services by status"><option value="">All Statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+  </div>
+  <div id="service-list"></div>
+  <p class="count" id="service-count"></p>
 </div>
 </div>
+<noscript><div class="notice warn">This page needs JavaScript to work.</div></noscript>
 </section>
 <footer class="footer">Caya • Asset Integrity Management Platform • CSAS Version 1.0</footer>
 </main>
 </div>
-<div class="modal" id="fluid-modal"><div class="modal-card">
-<h2>Create Fluid</h2>
-<div class="field"><label>Fluid Name *</label><input id="fluid-name" placeholder="e.g. Water, Ethylene, Wash Oil"></div>
-<div class="field"><label>Description</label><textarea id="fluid-description" rows="3" placeholder="Optional description"></textarea></div>
-<div class="actions"><button class="secondary-btn" id="cancel-fluid">Cancel</button><button class="primary-btn" id="save-fluid">Create Fluid</button></div>
-</div></div>
+
+<div class="modal" id="modal" aria-hidden="true"><div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1"></div></div>
+
 <script>
-const defaultFluids=[{id:'FLD-001',name:'Water',description:'Generic water fluid definition',status:'Active',revision:'01'},{id:'FLD-002',name:'Ethylene',description:'Generic ethylene fluid definition',status:'Active',revision:'01'},{id:'FLD-003',name:'Wash Oil',description:'Generic wash oil fluid definition',status:'Active',revision:'01'}];
-function getFluids(){try{const x=JSON.parse(localStorage.getItem('caya-fluids'));return Array.isArray(x)&&x.length?x:defaultFluids}catch(e){return defaultFluids}}
-function saveFluids(x){localStorage.setItem('caya-fluids',JSON.stringify(x))}
-function renderFluids(){const q=document.getElementById('fluid-search').value.toLowerCase();const rows=getFluids().filter(x=>x.name.toLowerCase().includes(q));document.getElementById('fluid-list').innerHTML=rows.length?'<div class="table-wrap"><table class="equipment-table"><thead><tr><th>Fluid ID</th><th>Fluid Name</th><th>Description</th><th>Status</th><th>Revision</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.id+'</td><td><strong>'+x.name+'</strong></td><td>'+x.description+'</td><td>'+x.status+'</td><td>'+x.revision+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty-state">No fluids found.</div>'}
-document.getElementById('add-fluid').onclick=()=>document.getElementById('fluid-modal').style.display='flex';
-document.getElementById('cancel-fluid').onclick=()=>document.getElementById('fluid-modal').style.display='none';
-document.getElementById('fluid-search').oninput=renderFluids;
-document.getElementById('save-fluid').onclick=()=>{const name=document.getElementById('fluid-name').value.trim();if(!name){alert('Fluid Name is required.');return}const fluids=getFluids();if(fluids.some(x=>x.name.toLowerCase()===name.toLowerCase())){alert('This fluid already exists.');return}const n=fluids.reduce((m,x)=>{const v=parseInt(String(x.id).replace(/\D/g,''),10);return Number.isFinite(v)?Math.max(m,v):m},0)+1;fluids.push({id:'FLD-'+String(n).padStart(3,'0'),name,description:document.getElementById('fluid-description').value.trim(),status:'Active',revision:'01'});saveFluids(fluids);document.getElementById('fluid-name').value='';document.getElementById('fluid-description').value='';document.getElementById('fluid-modal').style.display='none';renderFluids()};
-document.getElementById('add-service').onclick=()=>alert('Service creation will be implemented after the Fluid Database is reviewed.');
-renderFluids();
+(function(){
+'use strict';
+
+var KEY_FLUIDS='caya-fluids';
+var KEY_SERVICES='caya-services';
+
+var CATEGORIES=['Water / Aqueous','Hydrocarbon','Gas','Acid','Caustic / Alkaline','Amine','Steam / Condensate','Other'];
+var PHASES=['Liquid','Vapor','Two-phase','Slurry'];
+var YESNO=['Yes','No'];
+var PRESENCE=['Present','None'];
+var STATES=['Continuous','Intermittent','Batch','Standby'];
+
+var FLUID_SECTIONS=[
+  {title:'Identification',fields:[
+    {key:'name',label:'Fluid name',type:'text',required:true,maxLength:80,wide:true,hint:'User-defined, for example Water, Ethylene or Wash Oil.'},
+    {key:'category',label:'Category',type:'select',options:CATEGORIES},
+    {key:'phase',label:'Normal phase',type:'select',options:PHASES},
+    {key:'description',label:'Description',type:'textarea',maxLength:500,wide:true,blank:'—'}
+  ]},
+  {title:'Hazard',fields:[
+    {key:'flammable',label:'Flammable',type:'select',options:YESNO},
+    {key:'toxic',label:'Toxic',type:'select',options:YESNO}
+  ]},
+  {title:'RBI',fields:[
+    {key:'rbiFluid',label:'RBI representative fluid',type:'text',maxLength:80,wide:true,hint:'Enter the fluid you select from your licensed API 581 table. Leave empty until it is decided.'}
+  ]}
+];
+
+var SERVICE_SECTIONS=[
+  {title:'Identification',fields:[
+    {key:'name',label:'Service name',type:'text',required:true,maxLength:80,hint:'For example Quench Water.'},
+    {key:'fluidId',label:'Fluid',type:'fluid',required:true},
+    {key:'unit',label:'Plant / Unit',type:'text',maxLength:60},
+    {key:'state',label:'Service state',type:'select',options:STATES}
+  ]},
+  {title:'Typical operating conditions',fields:[
+    {key:'opTemp',label:'Normal operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+    {key:'maxTemp',label:'Maximum operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+    {key:'opPressure',label:'Normal operating pressure',unit:'barg',type:'number',min:-1.02,max:2000},
+    {key:'maxPressure',label:'Maximum operating pressure',unit:'barg',type:'number',min:-1.02,max:2000}
+  ]},
+  {title:'Process / environment indicators',note:'Leave a field empty if it is not reported. An empty field is never treated as zero.',fields:[
+    {key:'h2s',label:'H₂S',unit:'ppm',type:'number',min:0,max:1000000},
+    {key:'co2',label:'CO₂',unit:'mol %',type:'number',min:0,max:100},
+    {key:'chloride',label:'Chloride',unit:'ppm',type:'number',min:0,max:1000000},
+    {key:'oxygen',label:'Oxygen',unit:'ppm',type:'number',min:0,max:1000000},
+    {key:'ph',label:'pH',type:'number',min:0,max:14},
+    {key:'water',label:'Water',type:'select',options:PRESENCE},
+    {key:'amine',label:'Amine',type:'select',options:PRESENCE},
+    {key:'steam',label:'Steam',type:'select',options:PRESENCE}
+  ]},
+  {title:'Additional information',fields:[
+    {key:'notes',label:'Notes',type:'textarea',maxLength:500,wide:true,blank:'—'}
+  ]}
+];
+
+var state={fluids:[],services:[]};
+var memory={};
+var storageOk=true;
+var lastFocus=null;
+var msgTimer=null;
+
+function $(id){return document.getElementById(id);}
+function flat(sections){return sections.reduce(function(a,s){return a.concat(s.fields);},[]);}
+var FLUID_FIELDS=flat(FLUID_SECTIONS);
+var SERVICE_FIELDS=flat(SERVICE_SECTIONS);
+
+function esc(s){return String(s===null||s===undefined?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function isBlank(v){return v===null||v===undefined||v==='';}
+function p2(n){return String(n).padStart(2,'0');}
+function today(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function nextId(prefix,list){var m=0;list.forEach(function(x){var n=parseInt(String(x.id).replace(/\D/g,''),10);if(isFinite(n)&&n>m)m=n;});return prefix+'-'+String(m+1).padStart(3,'0');}
+function bump(rev){var n=parseInt(rev,10);return p2(isFinite(n)?n+1:2);}
+function byId(a,b){return String(a.id).localeCompare(String(b.id),undefined,{numeric:true});}
+
+/* ---------- storage ---------- */
+try{var t='__caya_test__';window.localStorage.setItem(t,'1');window.localStorage.removeItem(t);}catch(e){storageOk=false;}
+function readList(key){
+  if(!storageOk)return memory[key]||null;
+  try{var raw=window.localStorage.getItem(key);if(raw===null)return null;var a=JSON.parse(raw);return Array.isArray(a)?a:null;}catch(e){return null;}
+}
+function writeList(key,list){
+  memory[key]=list;
+  if(!storageOk)return;
+  try{window.localStorage.setItem(key,JSON.stringify(list));}catch(e){storageOk=false;showStorageProblem();}
+}
+function showStorageProblem(){
+  var n=$('storage-notice');
+  n.className='notice warn';
+  n.textContent='This browser is blocking storage, so changes will be lost when you close or reload the page. Use Export data before leaving.';
+}
+
+/* ---------- normalisation ---------- */
+function str(v){if(isBlank(v))return null;var s=String(v).trim();return s===''?null:s;}
+function num(v){if(isBlank(v))return null;var n=Number(v);return isFinite(n)?n:null;}
+function normFluid(x){
+  var rev=str(x.revision)||'01';
+  var r={id:String(x.id),name:String(x.name||'').trim(),status:x.status==='Inactive'?'Inactive':'Active',revision:rev,updated:str(x.updated)};
+  FLUID_FIELDS.forEach(function(f){if(f.key!=='name')r[f.key]=str(x[f.key]);});
+  r.history=Array.isArray(x.history)&&x.history.length?x.history:[{revision:rev,date:r.updated,note:'Created',changes:[]}];
+  return r;
+}
+function normService(x){
+  var rev=str(x.revision)||'01';
+  var r={id:String(x.id),name:String(x.name||'').trim(),status:x.status==='Inactive'?'Inactive':'Active',revision:rev,updated:str(x.updated)};
+  SERVICE_FIELDS.forEach(function(f){
+    if(f.key==='name')return;
+    r[f.key]=f.type==='number'?num(x[f.key]):str(x[f.key]);
+  });
+  r.history=Array.isArray(x.history)&&x.history.length?x.history:[{revision:rev,date:r.updated,note:'Created',changes:[]}];
+  return r;
+}
+
+function seedFluids(){
+  var d=today();
+  return [
+    {id:'FLD-001',name:'Water',category:'Water / Aqueous',description:'Generic water fluid definition',status:'Active',revision:'01',updated:d},
+    {id:'FLD-002',name:'Ethylene',category:'Hydrocarbon',description:'Generic ethylene fluid definition',status:'Active',revision:'01',updated:d},
+    {id:'FLD-003',name:'Wash Oil',category:'Hydrocarbon',description:'Generic wash oil fluid definition',status:'Active',revision:'01',updated:d}
+  ];
+}
+function seedServices(){
+  var w=state.fluids.filter(function(f){return f.name.toLowerCase()==='water';})[0];
+  if(!w)return [];
+  return [{id:'SVC-001',name:'Quench Water',fluidId:w.id,unit:'LDPE',state:'Continuous',opTemp:85,opPressure:3.5,chloride:150,water:'Present',amine:'None',steam:'None',notes:'Sample record matching equipment 42-V-30001. H₂S and CO₂ are not reported.',status:'Active',revision:'01',updated:today()}];
+}
+
+function loadAll(){
+  var f=readList(KEY_FLUIDS);
+  if(!f||!f.length){f=seedFluids();writeList(KEY_FLUIDS,f);}
+  state.fluids=f.filter(function(x){return x&&x.id;}).map(normFluid).sort(byId);
+  var s=readList(KEY_SERVICES);
+  if(s===null){s=seedServices();writeList(KEY_SERVICES,s);}
+  state.services=s.filter(function(x){return x&&x.id;}).map(normService).sort(byId);
+}
+function saveFluids(){writeList(KEY_FLUIDS,state.fluids);}
+function saveServices(){writeList(KEY_SERVICES,state.services);}
+function findFluid(id){return state.fluids.filter(function(x){return x.id===id;})[0]||null;}
+function findService(id){return state.services.filter(function(x){return x.id===id;})[0]||null;}
+
+/* ---------- display helpers ---------- */
+function text(f,v){
+  if(isBlank(v))return f.blank!==undefined?f.blank:'Not reported';
+  if(f.type==='fluid'){var fl=findFluid(v);return fl?fl.name+' ('+fl.id+')':String(v)+' (not found)';}
+  return String(v)+(f.unit?' '+f.unit:'');
+}
+function cell(f,v){var t=text(f,v);return isBlank(v)?'<span class="nr">'+esc(t)+'</span>':esc(t);}
+function badge(status){return '<span class="status-badge'+(status==='Inactive'?' inactive':'')+'">'+esc(status)+'</span>';}
+function fieldOf(fields,key){return fields.filter(function(f){return f.key===key;})[0];}
+
+function notify(msg,kind){
+  var el=$('page-message');
+  el.className='banner '+(kind||'ok');
+  el.textContent=msg;
+  el.hidden=false;
+  clearTimeout(msgTimer);
+  msgTimer=setTimeout(function(){el.hidden=true;},8000);
+}
+
+/* ---------- list rendering ---------- */
+function fillSelect(el,firstLabel,options,keep){
+  var cur=keep!==undefined?keep:el.value;
+  el.innerHTML='<option value="">'+esc(firstLabel)+'</option>'+options.map(function(o){return '<option value="'+esc(o.v)+'">'+esc(o.t)+'</option>';}).join('');
+  el.value=cur;
+  if(el.value!==cur)el.value='';
+}
+function renderFilters(){
+  var cats=CATEGORIES.slice();
+  state.fluids.forEach(function(f){if(f.category&&cats.indexOf(f.category)<0)cats.push(f.category);});
+  fillSelect($('fluid-category'),'All Categories',cats.map(function(c){return {v:c,t:c};}));
+  fillSelect($('service-fluid'),'All Fluids',state.fluids.map(function(f){return {v:f.id,t:f.name+' ('+f.id+')'};}));
+}
+function renderFluids(){
+  var q=$('fluid-search').value.trim().toLowerCase();
+  var cat=$('fluid-category').value,st=$('fluid-status').value;
+  var rows=state.fluids.filter(function(x){
+    if(cat&&x.category!==cat)return false;
+    if(st&&x.status!==st)return false;
+    if(!q)return true;
+    return (x.id+' '+x.name+' '+(x.category||'')).toLowerCase().indexOf(q)>=0;
+  });
+  var el=$('fluid-list');
+  if(!rows.length){
+    el.innerHTML='<div class="empty-state">'+(state.fluids.length?'No fluids match the search or filters.':'No fluids yet. Add the first fluid.')+'</div>';
+  }else{
+    var f=function(k){return fieldOf(FLUID_FIELDS,k);};
+    el.innerHTML='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Fluid ID</th><th>Fluid Name</th><th>Category</th><th>Phase</th><th>Flammable</th><th>Toxic</th><th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(function(x){
+      return '<tr><td>'+esc(x.id)+'</td><td><strong>'+esc(x.name)+'</strong></td><td>'+cell(f('category'),x.category)+'</td><td>'+cell(f('phase'),x.phase)+'</td><td>'+cell(f('flammable'),x.flammable)+'</td><td>'+cell(f('toxic'),x.toxic)+'</td><td>'+badge(x.status)+'</td><td>Rev. '+esc(x.revision)+'</td>'+
+      '<td><div class="row-actions"><button class="link-btn" type="button" data-action="view-fluid" data-id="'+esc(x.id)+'">View</button><button class="link-btn" type="button" data-action="edit-fluid" data-id="'+esc(x.id)+'">Edit</button><button class="link-btn" type="button" data-action="toggle-fluid" data-id="'+esc(x.id)+'">'+(x.status==='Active'?'Deactivate':'Reactivate')+'</button></div></td></tr>';
+    }).join('')+'</tbody></table></div>';
+  }
+  $('fluid-count').textContent='Showing '+rows.length+' of '+state.fluids.length+' fluids';
+}
+function renderServices(){
+  var q=$('service-search').value.trim().toLowerCase();
+  var fl=$('service-fluid').value,st=$('service-status').value;
+  var rows=state.services.filter(function(x){
+    if(fl&&x.fluidId!==fl)return false;
+    if(st&&x.status!==st)return false;
+    if(!q)return true;
+    var fluid=findFluid(x.fluidId);
+    return (x.id+' '+x.name+' '+(fluid?fluid.name:'')+' '+(x.unit||'')).toLowerCase().indexOf(q)>=0;
+  });
+  var el=$('service-list');
+  if(!rows.length){
+    el.innerHTML='<div class="empty-state">'+(state.services.length?'No services match the search or filters.':'No services yet. Add a service to link a fluid to its operating conditions.')+'</div>';
+  }else{
+    var f=function(k){return fieldOf(SERVICE_FIELDS,k);};
+    el.innerHTML='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Service ID</th><th>Service Name</th><th>Fluid</th><th>Unit</th><th>State</th><th>Normal Temp.</th><th>Normal Pressure</th><th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(function(x){
+      var fluid=findFluid(x.fluidId);
+      var fluidCell=fluid?esc(fluid.name)+(fluid.status==='Inactive'?' <span class="nr">(inactive)</span>':''):'<span class="nr">Not found ('+esc(x.fluidId)+')</span>';
+      return '<tr><td>'+esc(x.id)+'</td><td><strong>'+esc(x.name)+'</strong></td><td>'+fluidCell+'</td><td>'+cell(f('unit'),x.unit)+'</td><td>'+cell(f('state'),x.state)+'</td><td>'+cell(f('opTemp'),x.opTemp)+'</td><td>'+cell(f('opPressure'),x.opPressure)+'</td><td>'+badge(x.status)+'</td><td>Rev. '+esc(x.revision)+'</td>'+
+      '<td><div class="row-actions"><button class="link-btn" type="button" data-action="view-service" data-id="'+esc(x.id)+'">View</button><button class="link-btn" type="button" data-action="edit-service" data-id="'+esc(x.id)+'">Edit</button><button class="link-btn" type="button" data-action="toggle-service" data-id="'+esc(x.id)+'">'+(x.status==='Active'?'Deactivate':'Reactivate')+'</button></div></td></tr>';
+    }).join('')+'</tbody></table></div>';
+  }
+  $('service-count').textContent='Showing '+rows.length+' of '+state.services.length+' services';
+}
+function renderAll(){renderFilters();renderFluids();renderServices();}
+
+/* ---------- modal ---------- */
+function openModal(html){
+  var m=$('modal'),card=$('modal-card');
+  if(!m.classList.contains('open'))lastFocus=document.activeElement;
+  card.innerHTML=html;
+  m.classList.add('open');
+  m.setAttribute('aria-hidden','false');
+  card.scrollTop=0;
+  var first=card.querySelector('input:not([type=hidden]),select,textarea')||card;
+  first.focus({preventScroll:true});
+}
+function closeModal(){
+  var m=$('modal');
+  m.classList.remove('open');
+  m.setAttribute('aria-hidden','true');
+  $('modal-card').innerHTML='';
+  if(lastFocus&&lastFocus.focus&&document.body.contains(lastFocus))lastFocus.focus();
+}
+function showErrors(errs){
+  var box=$('form-errors');
+  if(!box)return;
+  box.hidden=false;
+  box.innerHTML=errs.length===1?esc(errs[0]):'<ul>'+errs.map(function(e){return '<li>'+esc(e)+'</li>';}).join('')+'</ul>';
+  box.scrollIntoView({block:'nearest'});
+}
+
+/* ---------- forms ---------- */
+function fluidOptions(current){
+  var list=state.fluids.filter(function(f){return f.status==='Active'||f.id===current;});
+  return list.map(function(f){return {v:f.id,t:f.name+' ('+f.id+')'+(f.status==='Inactive'?' - inactive':'')};});
+}
+function fieldHtml(f,value){
+  var id='f-'+f.key;
+  var label=esc(f.label)+(f.unit?' ('+esc(f.unit)+')':'')+(f.required?' <span class="req" aria-hidden="true">*</span>':'');
+  var hintId=f.hint?id+'-hint':'';
+  var desc=hintId?' aria-describedby="'+hintId+'"':'';
+  var req=f.required?' aria-required="true"':'';
+  var input;
+  if(f.type==='textarea'){
+    input='<textarea id="'+id+'" rows="3" maxlength="'+f.maxLength+'"'+desc+'>'+esc(value)+'</textarea>';
+  }else if(f.type==='number'){
+    input='<input id="'+id+'" type="number" step="any" inputmode="decimal" value="'+esc(value)+'"'+desc+'>';
+  }else if(f.type==='text'){
+    input='<input id="'+id+'" type="text" maxlength="'+f.maxLength+'" value="'+esc(value)+'"'+req+desc+'>';
+  }else{
+    var opts,first;
+    if(f.type==='fluid'){opts=fluidOptions(value);first='Select a fluid';}
+    else{opts=f.options.map(function(o){return {v:o,t:o};});first='Not reported';
+      if(!isBlank(value)&&f.options.indexOf(value)<0)opts.push({v:value,t:value});}
+    input='<select id="'+id+'"'+req+desc+'><option value="">'+esc(first)+'</option>'+opts.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===value?' selected':'')+'>'+esc(o.t)+'</option>';}).join('')+'</select>';
+  }
+  return '<div class="field'+(f.wide?' wide':'')+'"><label for="'+id+'">'+label+'</label>'+input+(f.hint?'<div class="hint" id="'+hintId+'">'+esc(f.hint)+'</div>':'')+'</div>';
+}
+function sectionsHtml(sections,rec){
+  return sections.map(function(s){
+    return '<h4>'+esc(s.title)+'</h4>'+(s.note?'<p class="section-note">'+esc(s.note)+'</p>':'')+'<div class="modal-grid">'+s.fields.map(function(f){return fieldHtml(f,rec?rec[f.key]:null);}).join('')+'</div>';
+  }).join('');
+}
+function revisionBoxHtml(rev){
+  return '<div class="revision-box"><p>Saving changes creates Revision '+esc(bump(rev))+'. Revision '+esc(rev)+' stays in the history.</p><div class="field"><label for="f-reason">Reason for change <span class="req" aria-hidden="true">*</span></label><textarea id="f-reason" rows="2" maxlength="300" aria-required="true"></textarea></div></div>';
+}
+function formHtml(kind,mode,rec,sections,noun){
+  var title=(mode==='create'?'Create ':'Edit ')+noun+(rec?' '+rec.id:'');
+  var sub=mode==='create'?'Fields marked * are required.':'Current revision: '+rec.revision+'. Fields marked * are required.';
+  return '<h2 id="modal-title">'+esc(title)+'</h2><p class="modal-sub">'+esc(sub)+'</p>'+
+    '<form id="modal-form" novalidate data-kind="'+kind+'" data-mode="'+mode+'" data-id="'+esc(rec?rec.id:'')+'">'+
+    '<div class="form-error" id="form-errors" role="alert" hidden></div>'+
+    sectionsHtml(sections,rec)+(mode==='edit'?revisionBoxHtml(rec.revision):'')+
+    '<div class="actions"><button class="secondary-btn" type="button" data-action="close-modal">Cancel</button><button class="primary-btn" type="submit">'+(mode==='create'?'Create '+noun:'Save changes')+'</button></div></form>';
+}
+
+function collect(sections){
+  var vals={},errs=[];
+  flat(sections).forEach(function(f){
+    var el=$('f-'+f.key);
+    var raw=el?String(el.value).trim():'';
+    if(f.type==='number'){
+      if(raw===''){vals[f.key]=null;return;}
+      var n=Number(raw);
+      if(!isFinite(n)){errs.push(f.label+' must be a number.');return;}
+      if((f.min!==undefined&&n<f.min)||(f.max!==undefined&&n>f.max)){errs.push(f.label+' must be between '+f.min+' and '+f.max+(f.unit?' '+f.unit:'')+'.');return;}
+      vals[f.key]=n;
+    }else{
+      vals[f.key]=raw===''?null:raw;
+      if(f.required&&raw==='')errs.push(f.label+' is required.');
+    }
+  });
+  return {vals:vals,errs:errs};
+}
+function diff(fields,oldRec,vals){
+  var out=[];
+  fields.forEach(function(f){
+    var a=isBlank(oldRec[f.key])?null:oldRec[f.key];
+    var b=isBlank(vals[f.key])?null:vals[f.key];
+    if(a!==b)out.push({label:f.label,from:text(f,a),to:text(f,b)});
+  });
+  return out;
+}
+
+function submitFluid(form){
+  var mode=form.dataset.mode,id=form.dataset.id;
+  var c=collect(FLUID_SECTIONS),v=c.vals,errs=c.errs.slice();
+  if(v.name&&state.fluids.some(function(x){return x.id!==id&&x.name.toLowerCase()===v.name.toLowerCase();}))errs.push('A fluid with this name already exists.');
+  if(errs.length){showErrors(errs);return;}
+  var d=today();
+  if(mode==='create'){
+    var rec={id:nextId('FLD',state.fluids)};
+    Object.keys(v).forEach(function(k){rec[k]=v[k];});
+    rec.status='Active';rec.revision='01';rec.updated=d;
+    rec.history=[{revision:'01',date:d,note:'Created',changes:[]}];
+    state.fluids.push(rec);state.fluids.sort(byId);
+    saveFluids();closeModal();renderAll();notify('Fluid '+rec.id+' created.','ok');
+    return;
+  }
+  var old=findFluid(id);
+  var ch=diff(FLUID_FIELDS,old,v);
+  if(!ch.length){closeModal();notify('No changes were made.','ok');return;}
+  var reason=String($('f-reason').value).trim();
+  if(!reason){showErrors(['Reason for change is required.']);return;}
+  var rev=bump(old.revision);
+  Object.keys(v).forEach(function(k){old[k]=v[k];});
+  old.revision=rev;old.updated=d;
+  old.history.unshift({revision:rev,date:d,note:reason,changes:ch});
+  saveFluids();closeModal();renderAll();notify('Fluid '+old.id+' updated to Revision '+rev+'.','ok');
+}
+
+function submitService(form){
+  var mode=form.dataset.mode,id=form.dataset.id;
+  var c=collect(SERVICE_SECTIONS),v=c.vals,errs=c.errs.slice();
+  if(v.name&&state.services.some(function(x){return x.id!==id&&x.name.toLowerCase()===v.name.toLowerCase();}))errs.push('A service with this name already exists.');
+  if(v.opTemp!==null&&v.maxTemp!==null&&v.maxTemp<v.opTemp)errs.push('Maximum operating temperature cannot be lower than the normal operating temperature.');
+  if(v.opPressure!==null&&v.maxPressure!==null&&v.maxPressure<v.opPressure)errs.push('Maximum operating pressure cannot be lower than the normal operating pressure.');
+  if(v.fluidId){
+    var fl=findFluid(v.fluidId);
+    var prev=mode==='edit'?findService(id):null;
+    if(!fl)errs.push('The selected fluid does not exist.');
+    else if(fl.status==='Inactive'&&!(prev&&prev.fluidId===fl.id))errs.push('The selected fluid is inactive. Reactivate it or choose another fluid.');
+  }
+  if(errs.length){showErrors(errs);return;}
+  var d=today();
+  if(mode==='create'){
+    var rec={id:nextId('SVC',state.services)};
+    Object.keys(v).forEach(function(k){rec[k]=v[k];});
+    rec.status='Active';rec.revision='01';rec.updated=d;
+    rec.history=[{revision:'01',date:d,note:'Created',changes:[]}];
+    state.services.push(rec);state.services.sort(byId);
+    saveServices();closeModal();renderAll();notify('Service '+rec.id+' created.','ok');
+    return;
+  }
+  var old=findService(id);
+  var ch=diff(SERVICE_FIELDS,old,v);
+  if(!ch.length){closeModal();notify('No changes were made.','ok');return;}
+  var reason=String($('f-reason').value).trim();
+  if(!reason){showErrors(['Reason for change is required.']);return;}
+  var rev=bump(old.revision);
+  Object.keys(v).forEach(function(k){old[k]=v[k];});
+  old.revision=rev;old.updated=d;
+  old.history.unshift({revision:rev,date:d,note:reason,changes:ch});
+  saveServices();closeModal();renderAll();notify('Service '+old.id+' updated to Revision '+rev+'.','ok');
+}
+
+/* ---------- activate / deactivate ---------- */
+function toggleModal(target,id){
+  var rec=target==='fluid'?findFluid(id):findService(id);
+  if(!rec)return;
+  var deactivating=rec.status==='Active';
+  var verb=deactivating?'Deactivate':'Reactivate';
+  var noun=target==='fluid'?'fluid':'service';
+  var warn='';
+  if(target==='fluid'&&deactivating){
+    var used=state.services.filter(function(s){return s.fluidId===id&&s.status==='Active';});
+    if(used.length)warn='<div class="notice warn">'+used.length+' active service'+(used.length>1?'s use':' uses')+' this fluid: '+esc(used.map(function(s){return s.name;}).join(', '))+'. They keep the reference, but new services cannot select an inactive fluid.</div>';
+  }
+  if(target==='service'&&!deactivating){
+    var fl=findFluid(rec.fluidId);
+    if(fl&&fl.status==='Inactive')warn='<div class="notice warn">The fluid of this service ('+esc(fl.name)+') is inactive.</div>';
+  }
+  openModal('<h2 id="modal-title">'+verb+' '+noun+' '+esc(rec.id)+'</h2><p class="modal-sub">'+esc(rec.name)+'. Records are never deleted. This creates Revision '+esc(bump(rec.revision))+' and the change is kept in the history.</p>'+warn+
+    '<form id="modal-form" novalidate data-kind="toggle" data-target="'+target+'" data-id="'+esc(id)+'"><div class="form-error" id="form-errors" role="alert" hidden></div>'+
+    '<div class="field"><label for="f-reason">Reason <span class="req" aria-hidden="true">*</span></label><textarea id="f-reason" rows="3" maxlength="300" aria-required="true"></textarea></div>'+
+    '<div class="actions"><button class="secondary-btn" type="button" data-action="close-modal">Cancel</button><button class="primary-btn" type="submit">'+verb+' '+noun+'</button></div></form>');
+}
+function submitToggle(form){
+  var target=form.dataset.target,id=form.dataset.id;
+  var rec=target==='fluid'?findFluid(id):findService(id);
+  var reason=String($('f-reason').value).trim();
+  if(!reason){showErrors(['Reason is required.']);return;}
+  var to=rec.status==='Active'?'Inactive':'Active';
+  var rev=bump(rec.revision),d=today();
+  rec.history.unshift({revision:rev,date:d,note:reason,changes:[{label:'Status',from:rec.status,to:to}]});
+  rec.status=to;rec.revision=rev;rec.updated=d;
+  if(target==='fluid')saveFluids();else saveServices();
+  closeModal();renderAll();
+  notify((target==='fluid'?'Fluid ':'Service ')+rec.id+' is now '+to.toLowerCase()+' (Revision '+rev+').','ok');
+}
+
+/* ---------- read-only views ---------- */
+function kvHtml(sections,rec){
+  return sections.map(function(s){
+    return '<h4>'+esc(s.title)+'</h4><dl class="kv-grid">'+s.fields.map(function(f){
+      var wide=(f.wide||f.type==='textarea')?' class="wide"':'';
+      return '<div'+wide+'><dt>'+esc(f.label)+'</dt><dd>'+cell(f,rec[f.key])+'</dd></div>';
+    }).join('')+'</dl>';
+  }).join('');
+}
+function historyHtml(h){
+  return '<h4>Revision history</h4><div class="table-wrap"><table class="mini-table"><thead><tr><th>Revision</th><th>Date</th><th>Reason and changes</th></tr></thead><tbody>'+
+  h.map(function(e){
+    var ch=(e.changes&&e.changes.length)?'<ul class="chg">'+e.changes.map(function(c){return '<li>'+esc(c.label)+': '+esc(c.from)+' → '+esc(c.to)+'</li>';}).join('')+'</ul>':'';
+    return '<tr><td>Rev. '+esc(e.revision)+'</td><td>'+esc(e.date||'—')+'</td><td>'+esc(e.note||'')+ch+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
+}
+function viewFluid(id){
+  var x=findFluid(id);if(!x)return;
+  var used=state.services.filter(function(s){return s.fluidId===id;});
+  var usedHtml=used.length?'<ul class="plain-list">'+used.map(function(s){return '<li>'+esc(s.id)+' — '+esc(s.name)+(s.status==='Inactive'?' (inactive)':'')+'</li>';}).join('')+'</ul>':'<p class="nr">No services use this fluid.</p>';
+  openModal('<h2 id="modal-title">'+esc(x.name)+'</h2><div class="meta"><span>'+esc(x.id)+'</span><span>Rev. '+esc(x.revision)+'</span><span>'+esc(x.status)+'</span><span>Updated '+esc(x.updated||'—')+'</span></div>'+
+    kvHtml(FLUID_SECTIONS,x)+'<h4>Used by services</h4>'+usedHtml+historyHtml(x.history)+
+    '<div class="actions"><button class="secondary-btn" type="button" data-action="close-modal">Close</button><button class="primary-btn" type="button" data-action="edit-fluid" data-id="'+esc(x.id)+'">Edit</button></div>');
+}
+function viewService(id){
+  var x=findService(id);if(!x)return;
+  openModal('<h2 id="modal-title">'+esc(x.name)+'</h2><div class="meta"><span>'+esc(x.id)+'</span><span>Rev. '+esc(x.revision)+'</span><span>'+esc(x.status)+'</span><span>Updated '+esc(x.updated||'—')+'</span></div>'+
+    kvHtml(SERVICE_SECTIONS,x)+historyHtml(x.history)+
+    '<div class="actions"><button class="secondary-btn" type="button" data-action="close-modal">Close</button><button class="primary-btn" type="button" data-action="edit-service" data-id="'+esc(x.id)+'">Edit</button></div>');
+}
+
+/* ---------- export / import ---------- */
+function exportData(){
+  var data={app:'caya',type:'services-fluids',version:1,exportedAt:new Date().toISOString(),fluids:state.fluids,services:state.services};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;a.download='caya-services-fluids-'+today()+'.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+  notify('Exported '+state.fluids.length+' fluids and '+state.services.length+' services.','ok');
+}
+function parseImport(txt){
+  var d;
+  try{d=JSON.parse(txt);}catch(e){throw new Error('The file is not valid JSON.');}
+  if(!d||typeof d!=='object'||!Array.isArray(d.fluids)||!Array.isArray(d.services))throw new Error('This is not a Caya Services & Fluids export file.');
+  function check(list,re,label){
+    var seen={};
+    list.forEach(function(x){
+      if(!x||typeof x!=='object'||typeof x.id!=='string'||!re.test(x.id)||typeof x.name!=='string'||!x.name.trim())throw new Error('A '+label+' record has a missing or invalid ID or name.');
+      if(seen[x.id])throw new Error('The ID '+x.id+' appears more than once.');
+      seen[x.id]=true;
+    });
+  }
+  check(d.fluids,/^FLD-\d{3,}$/,'fluid');
+  check(d.services,/^SVC-\d{3,}$/,'service');
+  return d;
+}
+function importData(file){
+  var reader=new FileReader();
+  reader.onerror=function(){notify('The file could not be read.','err');};
+  reader.onload=function(){
+    var d;
+    try{d=parseImport(String(reader.result));}catch(e){notify(e.message,'err');return;}
+    if(!window.confirm('Import '+d.fluids.length+' fluids and '+d.services.length+' services? This replaces all fluids and services stored in this browser.'))return;
+    state.fluids=d.fluids.map(normFluid).sort(byId);
+    state.services=d.services.map(normService).sort(byId);
+    saveFluids();saveServices();renderAll();
+    notify('Imported '+state.fluids.length+' fluids and '+state.services.length+' services.','ok');
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-action]');
+  if(!b)return;
+  var a=b.dataset.action,id=b.dataset.id;
+  if(a==='close-modal')closeModal();
+  else if(a==='add-fluid')openModal(formHtml('fluid','create',null,FLUID_SECTIONS,'Fluid'));
+  else if(a==='edit-fluid'){var f=findFluid(id);if(f)openModal(formHtml('fluid','edit',f,FLUID_SECTIONS,'Fluid'));}
+  else if(a==='view-fluid')viewFluid(id);
+  else if(a==='toggle-fluid')toggleModal('fluid',id);
+  else if(a==='add-service'){
+    if(!state.fluids.some(function(x){return x.status==='Active';})){notify('Add or reactivate a fluid first. A service must reference an active fluid.','err');return;}
+    openModal(formHtml('service','create',null,SERVICE_SECTIONS,'Service'));
+  }
+  else if(a==='edit-service'){var s=findService(id);if(s)openModal(formHtml('service','edit',s,SERVICE_SECTIONS,'Service'));}
+  else if(a==='view-service')viewService(id);
+  else if(a==='toggle-service')toggleModal('service',id);
+  else if(a==='export')exportData();
+  else if(a==='import')$('import-file').click();
+});
+document.addEventListener('submit',function(e){
+  var form=e.target;
+  if(!form||form.id!=='modal-form')return;
+  e.preventDefault();
+  var k=form.dataset.kind;
+  if(k==='fluid')submitFluid(form);
+  else if(k==='service')submitService(form);
+  else if(k==='toggle')submitToggle(form);
+});
+document.addEventListener('input',function(e){
+  var id=e.target.id||'';
+  if(id.indexOf('fluid-')===0)renderFluids();
+  else if(id.indexOf('service-')===0)renderServices();
+});
+document.addEventListener('change',function(e){
+  var id=e.target.id||'';
+  if(id==='fluid-category'||id==='fluid-status')renderFluids();
+  else if(id==='service-fluid'||id==='service-status')renderServices();
+  else if(id==='import-file'){var file=e.target.files&&e.target.files[0];if(file)importData(file);e.target.value='';}
+});
+document.addEventListener('keydown',function(e){
+  var m=$('modal');
+  if(!m.classList.contains('open'))return;
+  if(e.key==='Escape'){closeModal();return;}
+  if(e.key!=='Tab')return;
+  var items=[].slice.call($('modal-card').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])'));
+  if(!items.length)return;
+  var first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+});
+window.addEventListener('storage',function(e){
+  if(e.key===KEY_FLUIDS||e.key===KEY_SERVICES){loadAll();renderAll();}
+});
+
+if(!storageOk)showStorageProblem();
+loadAll();
+renderAll();
+})();
 </script>
 </body>
 </html>
