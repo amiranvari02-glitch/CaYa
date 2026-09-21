@@ -1,0 +1,328 @@
+/* Caya data models: field definitions, seed (sample) data and cross references. Requires caya-core.js */
+(function(){
+'use strict';
+var C=window.CayaCore,M={};
+window.CayaModels=M;
+var d=C.today();
+
+var YESNO=['Yes','No'];
+var LEVELS=['Not expected','Low','Medium','High'];
+M.lists={
+  families:['Carbon Steel','Low Alloy Steel','Stainless Steel','Duplex Stainless Steel','Nickel Alloy','Other'],
+  forms:['Plate','Pipe','Tube','Forging','Casting','Bar','Fitting','Bolting','Other'],
+  eqTypes:['Vessel','Tower / Column','Exchanger','Reactor','Tank','Piping','Pump','Compressor','Furnace / Heater','Other'],
+  insulation:['None','Hot insulated','Cold insulated','Personnel protection'],
+  conditions:['In Service','Inspection Due','Standby','Out of Service','Decommissioned'],
+  rbi:['Low','Medium','Medium High','High'],
+  phases:['Liquid','Vapor','Two-phase','Slurry'],
+  docTypes:['Data Sheet','P&ID','PFD','Design Document','Thickness Map','Inspection Map','Inspection Report','Material Certificate','Other'],
+  docFormats:['PDF','XLSX','JPG / PNG','DWG','PDF / XLSX','Other'],
+  access:['Restricted','Internal','Public'],
+  severity:['Low','Medium','High'],
+  disposition:['No action','Monitor','Re-inspect','Repair','Engineering assessment','FFS required']
+};
+M.coreDocTypes=['Data Sheet','P&ID','PFD','Design Document','Thickness Map','Inspection Map','Inspection Report','Material Certificate'];
+
+/* ---------- services (owned by services.html): read-only helpers ---------- */
+M.serviceList=function(){return (C.readRaw('caya-services')||[]).filter(function(x){return x&&x.id;});};
+M.serviceName=function(id){var s=M.serviceList().filter(function(x){return x.id===id;})[0];return s?s.name:null;};
+
+function refOptions(ent,textFn){
+  return function(current){
+    return ent.items.filter(function(x){return x.status==='Active'||x.id===current;}).map(function(x){return {v:x.id,t:textFn(x)+(x.status==='Inactive'?' - inactive':'')};});
+  };
+}
+function refTextFn(ent,textFn){return function(v){var x=ent.find(v);return x?textFn(x):v+' (not found)';};}
+
+/* ---------- materials ---------- */
+M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',nameKey:'title',unique:['title'],
+  sections:[
+    {title:'Material identity',fields:[
+      {key:'title',label:'Material title',type:'text',required:true,maxLength:80,hint:'For example Carbon Steel or Austenitic SS.'},
+      {key:'standardGrade',label:'Standard / Grade',type:'text',required:true,maxLength:80,hint:'For example ASTM A516 Gr.70.'},
+      {key:'productForm',label:'Product form',type:'select',options:M.lists.forms},
+      {key:'family',label:'Material family',type:'select',options:M.lists.families},
+      {key:'heatTreatment',label:'Heat treatment / condition',type:'text',maxLength:80},
+      {key:'uns',label:'UNS',type:'text',maxLength:40},
+      {key:'productSpec',label:'Product specification',type:'text',maxLength:80},
+      {key:'thicknessRange',label:'Thickness range',type:'text',maxLength:80}
+    ]},
+    {title:'Temperature limit',fields:[
+      {key:'tempLimitMin',label:'Minimum temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+      {key:'tempLimitMax',label:'Maximum temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+      {key:'tempLimitSource',label:'Limit source',type:'text',maxLength:80,wide:true,hint:'For example ASME II-D.'}
+    ]},
+    {title:'Engineering properties',note:'Leave a field empty if it is not entered. Values must come from your controlled standards or certificates.',fields:[
+      {key:'density',label:'Density',unit:'kg/m³',type:'number',min:0,max:30000},
+      {key:'yieldStrength',label:'Yield strength',unit:'MPa',type:'number',min:0,max:5000},
+      {key:'tensileStrength',label:'Tensile strength',unit:'MPa',type:'number',min:0,max:5000},
+      {key:'elasticModulus',label:'Elastic modulus',unit:'GPa',type:'number',min:0,max:1000},
+      {key:'thermalExpansion',label:'Thermal expansion',unit:'µm/m·°C',type:'number',min:0,max:100},
+      {key:'hardness',label:'Hardness',type:'text',maxLength:60},
+      {key:'impactRequirement',label:'Toughness / impact requirement',type:'text',maxLength:120,wide:true},
+      {key:'corrosionAllowance',label:'Corrosion allowance',unit:'mm',type:'number',min:0,max:100},
+      {key:'pmi',label:'PMI',type:'select',options:['Required','Not required']},
+      {key:'chemistry',label:'Chemistry',type:'textarea',wide:true,maxLength:500},
+      {key:'weldability',label:'Weldability notes',type:'textarea',wide:true,maxLength:500}
+    ]},
+    {title:'Allowable stress vs. temperature',fields:[
+      {key:'stressTable',label:'Allowable stress table',type:'table',hint:'Enter values from your licensed ASME Section II-D. Mark a row Controlled only after you have verified it against the source.',
+        cols:[{key:'temp',label:'Temperature',unit:'°C',type:'number'},{key:'stress',label:'Allowable stress',unit:'MPa',type:'number'},{key:'source',label:'Source',type:'text'},{key:'status',label:'Status',type:'select',options:['Controlled','Unverified']}]}
+    ]},
+    {title:'Source and notes',fields:[
+      {key:'sourceDocument',label:'Source document',type:'text',maxLength:120,wide:true},
+      {key:'notes',label:'Notes',type:'textarea',wide:true,maxLength:500,blank:'—'}
+    ]}
+  ],
+  seed:function(){
+    function m(id,title,grade,form,family,ht,notes,extra){return Object.assign({id:id,title:title,standardGrade:grade,productForm:form,family:family,heatTreatment:ht,tempLimitSource:'ASME II-D',notes:notes,status:'Active',revision:'01',updated:d},extra||{});}
+    return [
+      m('MAT-001','Carbon Steel','ASTM A516 Gr.70','Plate','Carbon Steel','Normalized','Pressure vessel plate',{stressTable:[{temp:20,stress:null,source:'ASME II-D',status:'Unverified'},{temp:100,stress:null,source:'ASME II-D',status:'Unverified'},{temp:200,stress:null,source:'ASME II-D',status:'Unverified'}]}),
+      m('MAT-002','Low Alloy Steel','ASTM A387 Gr.11 Cl.2','Plate','Low Alloy Steel','Normalized','Cr-Mo'),
+      m('MAT-003','Austenitic SS','ASTM A240 TP316L','Plate','Stainless Steel','Solution Annealed','Mo-bearing'),
+      m('MAT-004','Carbon Steel Pipe','ASTM A106 Gr.B','Pipe','Carbon Steel','Seamless','Process piping'),
+      m('MAT-005','Tube','ASTM A179','Tube','Carbon Steel','Seamless','Heat exchanger tube')
+    ];
+  }
+});
+M.matText=function(x){return x.title+' ('+x.standardGrade+')';};
+
+/* ---------- damage mechanisms ---------- */
+M.mechanisms=new C.Entity({key:'caya-mechanisms',prefix:'DMG',noun:'Damage Mechanism',nameKey:'name',unique:['name'],
+  sections:[
+    {title:'Identification',fields:[
+      {key:'name',label:'Damage mechanism',type:'text',required:true,maxLength:100,wide:true,hint:'For example Pitting corrosion or 885 °F (475 °C) Embrittlement.'},
+      {key:'description',label:'Description of damage',type:'textarea',wide:true,maxLength:1000,hint:'Write a short description in your own words. Do not paste text from the standard.'},
+      {key:'reference',label:'Reference',type:'text',maxLength:160,wide:true,hint:'API 571 section number or your own knowledge record ID.'}
+    ]},
+    {title:'Applicability',fields:[
+      {key:'affectedMaterials',label:'Affected materials',type:'textarea',maxLength:600},
+      {key:'criticalFactors',label:'Critical factors',type:'textarea',maxLength:600},
+      {key:'affectedUnits',label:'Affected units or equipment',type:'textarea',maxLength:600},
+      {key:'appearance',label:'Appearance / morphology',type:'textarea',maxLength:600}
+    ]},
+    {title:'Control and monitoring',fields:[
+      {key:'prevention',label:'Prevention / mitigation',type:'textarea',maxLength:600},
+      {key:'inspection',label:'Inspection and monitoring',type:'textarea',maxLength:600},
+      {key:'related',label:'Related mechanisms',type:'text',maxLength:200,wide:true}
+    ]}
+  ],
+  seed:function(){
+    function g(id,name,extra){return Object.assign({id:id,name:name,status:'Active',revision:'01',updated:d},extra||{});}
+    return [
+      g('DMG-001','General corrosion',{criticalFactors:'Environment / water'}),
+      g('DMG-002','Pitting corrosion',{criticalFactors:'Chloride / stagnant water'}),
+      g('DMG-003','Erosion-corrosion',{criticalFactors:'Velocity / solids'}),
+      g('DMG-004','Corrosion under insulation',{criticalFactors:'Insulated + wet environment'}),
+      g('DMG-005','885 °F (475 °C) Embrittlement',{affectedMaterials:'Ferritic SS / duplex SS / susceptible weld metals',criticalFactors:'Material chemistry • ferrite • temperature • exposure time',prevention:'Material selection • temperature control • operating controls'})
+    ];
+  }
+});
+
+/* ---------- inspection methods and techniques ---------- */
+M.methods=new C.Entity({key:'caya-methods',prefix:'MTH',noun:'Method',nameKey:'code',unique:['code'],
+  sections:[
+    {title:'Identification',fields:[
+      {key:'code',label:'Method code',type:'text',required:true,maxLength:30,hint:'For example VT, UT or UTWT.'},
+      {key:'name',label:'Method / technique name',type:'text',required:true,maxLength:100},
+      {key:'kind',label:'Record type',type:'select',options:['Method','Technique'],required:true,hint:'A technique belongs to a parent method, for example thickness gauging under UT.'},
+      {key:'parentId',label:'Parent method',type:'ref',hint:'Only for techniques.',
+        refs:function(cur){return M.methods.items.filter(function(x){return x.kind==='Method'&&(x.status==='Active'||x.id===cur);}).map(function(x){return {v:x.id,t:x.code+' - '+(x.name||'')};});},
+        refText:function(v){var x=M.methods.find(v);return x?x.code+' - '+(x.name||''):v+' (not found)';}}
+    ]},
+    {title:'Applicability',fields:[
+      {key:'typicalDefects',label:'Typical defects / condition',type:'textarea',wide:true,maxLength:600},
+      {key:'suitableMaterial',label:'Suitable material',type:'text',maxLength:120},
+      {key:'preparation',label:'Preparation',type:'text',maxLength:160}
+    ]},
+    {title:'NDT variables',note:'Store the variables that define how the method or technique is applied.',fields:[
+      {key:'equipment',label:'Equipment',type:'text',maxLength:160},
+      {key:'sensitivity',label:'Sensitivity / calibration',type:'text',maxLength:160},
+      {key:'coverage',label:'Coverage',type:'text',maxLength:160},
+      {key:'surfaceCondition',label:'Surface condition',type:'text',maxLength:160},
+      {key:'temperature',label:'Temperature limits',type:'text',maxLength:160},
+      {key:'geometry',label:'Geometry',type:'text',maxLength:160},
+      {key:'access',label:'Access',type:'text',maxLength:160},
+      {key:'personnel',label:'Personnel qualification',type:'text',maxLength:160},
+      {key:'acceptance',label:'Acceptance criteria',type:'textarea',wide:true,maxLength:600},
+      {key:'procedure',label:'Procedure / standard',type:'text',maxLength:160},
+      {key:'evidenceFile',label:'Evidence file',type:'text',maxLength:160}
+    ]}
+  ],
+  seed:function(){
+    function m(id,code,name,defects,mat,prep){return {id:id,code:code,name:name,kind:'Method',typicalDefects:defects,suitableMaterial:mat,preparation:prep,status:'Active',revision:'01',updated:d};}
+    return [
+      m('MTH-001','VT','Visual Testing','Surface condition, deformation, leaks, visible cracks','Most materials','Clean / accessible surface'),
+      m('MTH-002','UT','Ultrasonic Testing','Thickness loss, laminations, volumetric defects (technique-dependent)','Metals / suitable geometry','Couplant + suitable surface'),
+      m('MTH-003','RT','Radiographic Testing','Volumetric internal discontinuities','Welds / suitable materials','Access + radiation controls'),
+      m('MTH-004','MT','Magnetic Particle','Surface & near-surface cracks','Ferromagnetic materials','Clean surface + magnetization direction'),
+      m('MTH-005','PT','Liquid Penetrant','Surface-breaking cracks / porosity','Non-porous materials','Clean, dry, suitable surface')
+    ];
+  }
+});
+
+/* ---------- equipment ---------- */
+var F_MATERIAL={key:'materialId',label:'Primary material',type:'ref',refs:refOptions(M.materials,M.matText),refText:refTextFn(M.materials,M.matText),hint:'Choose from the Materials database.'};
+var F_SERVICE={key:'serviceId',label:'Service / Fluid',type:'ref',
+  refs:function(cur){return M.serviceList().filter(function(s){return s.status!=='Inactive'||s.id===cur;}).map(function(s){return {v:s.id,t:s.name+' ('+s.id+')'};});},
+  refText:function(v){var n=M.serviceName(v);return n?n+' ('+v+')':v+' (not found)';},hint:'Choose from Services & Fluids.'};
+
+M.EQ_GENERAL=[
+  {title:'General information',fields:[
+    {key:'tag',label:'Tag',type:'text',required:true,maxLength:40,hint:'For example 42-V-30001.'},
+    {key:'name',label:'Equipment name',type:'text',required:true,maxLength:100},
+    {key:'function',label:'Function',type:'text',maxLength:160,wide:true},
+    {key:'unit',label:'Unit',type:'text',maxLength:60},
+    {key:'area',label:'Area',type:'text',maxLength:60},
+    {key:'equipmentType',label:'Equipment type',type:'select',options:M.lists.eqTypes},
+    {key:'insulation',label:'Insulation',type:'select',options:M.lists.insulation},
+    {key:'paintCoating',label:'Paint / coating',type:'text',maxLength:80},
+    {key:'category',label:'Category',type:'text',maxLength:80},
+    {key:'concernType',label:'Concern type',type:'text',maxLength:120,wide:true}
+  ]},
+  {title:'Lifecycle and status',fields:[
+    {key:'condition',label:'Status',type:'select',options:M.lists.conditions},
+    {key:'owner',label:'Owner',type:'text',maxLength:80},
+    {key:'description',label:'Equipment description / notes',type:'textarea',rows:4,wide:true,maxLength:1500,blank:'—',hint:'Free engineering notes, operating context, special inspection considerations.'}
+  ]},
+  {title:'Classification',fields:[
+    F_MATERIAL,
+    {key:'materialText',label:'Materials (free text)',type:'text',maxLength:80,hint:'Use when several materials apply, for example CS + SS.'},
+    {key:'inspectionCategory',label:'Inspection category',type:'text',maxLength:80,hint:'For example External / Internal.'},
+    {key:'rbiCriticality',label:'RBI criticality',type:'select',options:M.lists.rbi}
+  ]}
+];
+M.EQ_PROCESS=[
+  {title:'Process / design conditions',fields:[
+    F_SERVICE,
+    {key:'serviceText',label:'Service (free text)',type:'text',maxLength:80,hint:'Use when there is no service record yet.'},
+    {key:'phase',label:'Phase',type:'select',options:M.lists.phases},
+    {key:'designCode',label:'Design code',type:'text',maxLength:80},
+    {key:'opTemp',label:'Operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+    {key:'designTemp',label:'Design temperature',unit:'°C',type:'number',min:-273.15,max:2000},
+    {key:'opPressure',label:'Operating pressure',unit:'barg',type:'number',min:-1.02,max:2000},
+    {key:'designPressure',label:'Design pressure',unit:'barg',type:'number',min:-1.02,max:2000},
+    {key:'h2s',label:'H₂S',type:'select',options:LEVELS},
+    {key:'co2',label:'CO₂',type:'select',options:LEVELS},
+    {key:'corrosionLoop',label:'Corrosion loop',type:'text',maxLength:40},
+    {key:'normalNoFlow',label:'Normal no flow',type:'select',options:YESNO}
+  ]},
+  {title:'Additional process inputs',note:'Process values are source data. Changes create a new revision and stay traceable to the source record.',fields:[
+    {key:'flowVelocity',label:'Flow / velocity',type:'text',maxLength:120},
+    {key:'waterChemistry',label:'Water chemistry',type:'text',maxLength:120},
+    {key:'ph',label:'pH',type:'number',min:0,max:14},
+    {key:'chloride',label:'Chloride',unit:'ppm',type:'number',min:0,max:1000000},
+    {key:'pressureCycle',label:'Pressure cycle',type:'text',maxLength:120},
+    {key:'startupShutdown',label:'Start-up / shutdown',type:'text',maxLength:120},
+    {key:'iowLimits',label:'IOW limits',type:'text',maxLength:120},
+    {key:'stressSources',label:'Stress',type:'text',maxLength:120,hint:'For example Pressure + thermal.'},
+    {key:'processSource',label:'Source of process data',type:'text',maxLength:160,wide:true,hint:'Datasheet, PFD, lab report or other source record.'}
+  ]}
+];
+M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Equipment',nameKey:'tag',unique:['tag'],
+  sections:M.EQ_GENERAL.concat(M.EQ_PROCESS),
+  seed:function(){
+    function e(id,tag,name,unit,area,type,ins,cat,rbi,cond,extra){return Object.assign({id:id,tag:tag,name:name,unit:unit,area:area,equipmentType:type,insulation:ins,inspectionCategory:cat,rbiCriticality:rbi,condition:cond,status:'Active',revision:'01',updated:d},extra||{});}
+    return [
+      e('EQ-001','42-V-30001','Quench Water Tower','LDPE','North','Vessel','Hot insulated','External / Internal','Medium','In Service',{
+        function:'Cooling / separation of quench water',paintCoating:'Epoxy system',category:'Overhaul',concernType:'Inspection / Mechanical / Operation Concern',owner:'Mechanical / Inspection',
+        materialId:'MAT-001',serviceId:'SVC-001',phase:'Liquid',opTemp:85,designTemp:120,opPressure:3.2,designPressure:6,h2s:'Not expected',co2:'Low',corrosionLoop:'CW-04',normalNoFlow:'No',chloride:150,stressSources:'Pressure + thermal'}),
+      e('EQ-002','30-E-201','Quench Water Exchanger','LDPE','North','Exchanger','Hot insulated','UTWT / Visual','High','In Service',{materialText:'CS + SS',serviceText:'Wash Oil / Water'}),
+      e('EQ-003','41-R-1201','LDPE Reactor','LDPE','Reactor','Reactor','Hot insulated','Internal / NDT','High','Inspection Due',{materialId:'MAT-002',serviceText:'Ethylene / Catalyst'}),
+      e('EQ-004','31-T-201','Storage Tank','Utility','Tank Farm','Tank','None','Visual / UT','Low','In Service',{materialId:'MAT-001',serviceText:'Process Water'})
+    ];
+  }
+});
+M.eqText=function(x){return x.tag+' - '+x.name;};
+M.eqRef={key:'equipmentId',label:'Equipment',type:'ref',required:true,refs:refOptions(M.equipment,M.eqText),refText:refTextFn(M.equipment,M.eqText)};
+
+/* ---------- documents (register of controlled documents, metadata only) ---------- */
+M.documents=new C.Entity({key:'caya-documents',prefix:'DOC',noun:'Document',nameKey:'title',
+  sections:[
+    {title:'Link',fields:[M.eqRef]},
+    {title:'Document',fields:[
+      {key:'docType',label:'Document type',type:'select',options:M.lists.docTypes,required:true},
+      {key:'title',label:'Title / number',type:'text',maxLength:120,required:true},
+      {key:'docRevision',label:'Document revision',type:'text',maxLength:30},
+      {key:'issueDate',label:'Issue date',type:'date'},
+      {key:'source',label:'Source',type:'text',maxLength:120},
+      {key:'format',label:'File format',type:'select',options:M.lists.docFormats},
+      {key:'location',label:'File location / link',type:'text',maxLength:300,wide:true,hint:'Caya stores the record only. Enter where the file is kept (document system, shared folder or web link).'},
+      {key:'linkedRevision',label:'Linked equipment revision',type:'text',maxLength:20},
+      {key:'access',label:'Access control',type:'select',options:M.lists.access}
+    ]}
+  ],
+  seed:function(){
+    var fm={'Data Sheet':'PDF','P&ID':'PDF','PFD':'PDF','Design Document':'PDF','Thickness Map':'PDF / XLSX','Inspection Map':'JPG / PNG','Inspection Report':'PDF','Material Certificate':'PDF'};
+    return M.coreDocTypes.map(function(t,i){return {id:'DOC-'+String(i+1).padStart(3,'0'),equipmentId:'EQ-001',docType:t,title:t,format:fm[t],status:'Active',revision:'01',updated:d};});
+  }
+});
+M.docForm=[{title:'Document',fields:M.documents.cfg.sections[1].fields}];
+
+/* ---------- inspection results ---------- */
+M.inspections=new C.Entity({key:'caya-inspections',prefix:'INS',noun:'Inspection Report',nameKey:'title',
+  sections:[
+    {title:'Link',fields:[M.eqRef]},
+    {title:'Inspection',fields:[
+      {key:'date',label:'Inspection date',type:'date',required:true},
+      {key:'inspector',label:'Inspector',type:'text',maxLength:80},
+      {key:'title',label:'Inspection title',type:'text',required:true,maxLength:120,wide:true,hint:'For example External Visual or UT Thickness.'},
+      {key:'methodId',label:'Method',type:'ref',refs:refOptions(M.methods,function(x){return x.code+' - '+(x.name||'');}),refText:refTextFn(M.methods,function(x){return x.code+' - '+(x.name||'');})},
+      {key:'fileRef',label:'Report file / location',type:'text',maxLength:300,hint:'Where the report file is kept. A value here shows a check mark in the list.'},
+      {key:'notes',label:'Description / inspection note',type:'textarea',wide:true,maxLength:1500}
+    ]},
+    {title:'Finding',note:'Set Finding to Yes to record a structured finding. Defect and disposition are then required.',fields:[
+      {key:'finding',label:'Finding',type:'select',options:YESNO,required:true},
+      {key:'defect',label:'Defect',type:'text',maxLength:160},
+      {key:'mechanismId',label:'Damage mechanism',type:'ref',refs:refOptions(M.mechanisms,function(x){return x.name;}),refText:refTextFn(M.mechanisms,function(x){return x.name;})},
+      {key:'location',label:'Location',type:'text',maxLength:160},
+      {key:'evidence',label:'Evidence',type:'text',maxLength:200},
+      {key:'severity',label:'Severity',type:'select',options:M.lists.severity},
+      {key:'disposition',label:'Disposition',type:'select',options:M.lists.disposition},
+      {key:'ffsRef',label:'FFS case reference',type:'text',maxLength:80,hint:'Enter the FFS case ID when one is created.'}
+    ]}
+  ],
+  seed:function(){
+    function i(id,date,who,title,mth,finding){return {id:id,equipmentId:'EQ-001',date:date,inspector:who,title:title,methodId:mth,fileRef:'Sample file reference',finding:finding,status:'Active',revision:'01',updated:d};}
+    return [i('INS-001','2026-08-14','A. Rahimi','External Visual','MTH-001','No'),i('INS-002','2026-08-14','M. Karimi','UT Thickness','MTH-002','Yes'),i('INS-003','2025-06-22','S. Ahmadi','Internal Visual','MTH-001','No')];
+  }
+});
+M.inspForm=[{title:'Inspection',fields:M.inspections.cfg.sections[1].fields},M.inspections.cfg.sections[2]];
+
+/* ---------- screening: damage mechanisms assigned to equipment by the engineer ---------- */
+M.screening=new C.Entity({key:'caya-screening',prefix:'SCR',noun:'Screening Assignment',nameKey:'basis',
+  sections:[
+    {title:'Link',fields:[M.eqRef]},
+    {title:'Assignment',fields:[
+      {key:'mechanismId',label:'Damage mechanism',type:'ref',required:true,refs:refOptions(M.mechanisms,function(x){return x.name;}),refText:refTextFn(M.mechanisms,function(x){return x.name;})},
+      {key:'basis',label:'Basis / screening trigger',type:'text',maxLength:200,wide:true,hint:'Why this mechanism applies, for example Chloride / stagnant water.'}
+    ]}
+  ],
+  seed:function(){
+    var b=['Environment / water','Chloride / stagnant water','Velocity / solids','Insulated + wet environment'];
+    return b.map(function(t,i){return {id:'SCR-00'+(i+1),equipmentId:'EQ-001',mechanismId:'DMG-00'+(i+1),basis:t,status:'Active',revision:'01',updated:d};});
+  }
+});
+M.scrForm=[{title:'Assignment',fields:M.screening.cfg.sections[1].fields}];
+
+/* ---------- seed base data owned by services.html so references always resolve ---------- */
+function seedBase(){
+  var f=C.readRaw('caya-fluids');
+  if(!f||!f.length){
+    C.writeRaw('caya-fluids',[
+      {id:'FLD-001',name:'Water',category:'Water / Aqueous',description:'Generic water fluid definition',status:'Active',revision:'01',updated:d},
+      {id:'FLD-002',name:'Ethylene',category:'Hydrocarbon',description:'Generic ethylene fluid definition',status:'Active',revision:'01',updated:d},
+      {id:'FLD-003',name:'Wash Oil',category:'Hydrocarbon',description:'Generic wash oil fluid definition',status:'Active',revision:'01',updated:d}]);
+    f=C.readRaw('caya-fluids');
+  }
+  if(C.readRaw('caya-services')===null){
+    var w=f.filter(function(x){return String(x.name).toLowerCase()==='water';})[0];
+    C.writeRaw('caya-services',w?[{id:'SVC-001',name:'Quench Water',fluidId:w.id,unit:'LDPE',state:'Continuous',opTemp:85,opPressure:3.5,chloride:150,water:'Present',amine:'None',steam:'None',notes:'Sample record matching equipment 42-V-30001. H₂S and CO₂ are not reported.',status:'Active',revision:'01',updated:d}]:[]);
+  }
+}
+M.init=function(){
+  seedBase();
+  ['materials','mechanisms','methods','equipment','documents','inspections','screening'].forEach(function(k){M[k].load();});
+};
+M.reload=M.init;
+})();

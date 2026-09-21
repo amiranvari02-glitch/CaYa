@@ -68,12 +68,12 @@ a.nav-item{text-decoration:none}
 <nav aria-label="Main navigation">
 <a class="nav-item" href="index.html"><span class="nav-icon">⌂</span>Dashboard</a>
 <div class="nav-group">ENGINEERING DATA</div>
-<a class="nav-item" href="equipment.html"><span class="nav-icon">▣</span>Equipment</a>
+<a class="nav-item" href="equipment.html?v=10"><span class="nav-icon">▣</span>Equipment</a>
 <a class="nav-item" href="index.html#components"><span class="nav-icon">◫</span>Components</a>
 <a class="nav-item active" href="services.html"><span class="nav-icon">≋</span>Services &amp; Fluids</a>
-<a class="nav-item" href="index.html#materials"><span class="nav-icon">◆</span>Materials</a>
-<a class="nav-item" href="index.html#damage"><span class="nav-icon">△</span>Damage Mechanisms</a>
-<a class="nav-item" href="index.html#methods"><span class="nav-icon">◎</span>Inspection Methods</a>
+<a class="nav-item" href="materials.html?v=10"><span class="nav-icon">◆</span>Materials</a>
+<a class="nav-item" href="damage.html?v=10"><span class="nav-icon">△</span>Damage Mechanisms</a>
+<a class="nav-item" href="methods.html?v=10"><span class="nav-icon">◎</span>Inspection Methods</a>
 <a class="nav-item" href="index.html#references"><span class="nav-icon">▤</span>Engineering References</a>
 <div class="nav-group">INTEGRITY</div>
 <a class="nav-item" href="index.html#inspection"><span class="nav-icon">✓</span>Inspection</a>
@@ -129,6 +129,7 @@ a.nav-item{text-decoration:none}
 
 <div class="modal" id="modal" aria-hidden="true"><div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1"></div></div>
 
+<script src="caya-core.js?v=10"></script>
 <script>
 (function(){
 'use strict';
@@ -578,47 +579,9 @@ function viewService(id){
     '<div class="actions"><button class="secondary-btn" type="button" data-action="close-modal">Close</button><button class="primary-btn" type="button" data-action="edit-service" data-id="'+esc(x.id)+'">Edit</button></div>');
 }
 
-/* ---------- export / import ---------- */
-function exportData(){
-  var data={app:'caya',type:'services-fluids',version:1,exportedAt:new Date().toISOString(),fluids:state.fluids,services:state.services};
-  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  var url=URL.createObjectURL(blob);
-  var a=document.createElement('a');
-  a.href=url;a.download='caya-services-fluids-'+today()+'.json';
-  document.body.appendChild(a);a.click();document.body.removeChild(a);
-  setTimeout(function(){URL.revokeObjectURL(url);},1000);
-  notify('Exported '+state.fluids.length+' fluids and '+state.services.length+' services.','ok');
-}
-function parseImport(txt){
-  var d;
-  try{d=JSON.parse(txt);}catch(e){throw new Error('The file is not valid JSON.');}
-  if(!d||typeof d!=='object'||!Array.isArray(d.fluids)||!Array.isArray(d.services))throw new Error('This is not a Caya Services & Fluids export file.');
-  function check(list,re,label){
-    var seen={};
-    list.forEach(function(x){
-      if(!x||typeof x!=='object'||typeof x.id!=='string'||!re.test(x.id)||typeof x.name!=='string'||!x.name.trim())throw new Error('A '+label+' record has a missing or invalid ID or name.');
-      if(seen[x.id])throw new Error('The ID '+x.id+' appears more than once.');
-      seen[x.id]=true;
-    });
-  }
-  check(d.fluids,/^FLD-\d{3,}$/,'fluid');
-  check(d.services,/^SVC-\d{3,}$/,'service');
-  return d;
-}
-function importData(file){
-  var reader=new FileReader();
-  reader.onerror=function(){notify('The file could not be read.','err');};
-  reader.onload=function(){
-    var d;
-    try{d=parseImport(String(reader.result));}catch(e){notify(e.message,'err');return;}
-    if(!window.confirm('Import '+d.fluids.length+' fluids and '+d.services.length+' services? This replaces all fluids and services stored in this browser.'))return;
-    state.fluids=d.fluids.map(normFluid).sort(byId);
-    state.services=d.services.map(normService).sort(byId);
-    saveFluids();saveServices();renderAll();
-    notify('Imported '+state.fluids.length+' fluids and '+state.services.length+' services.','ok');
-  };
-  reader.readAsText(file);
-}
+/* ---------- export / import (shared backup format, see caya-core.js) ---------- */
+function exportData(){CayaCore.exportAll();}
+function importData(file){CayaCore.importFile(file,function(){loadAll();renderAll();});}
 
 /* ---------- events ---------- */
 document.addEventListener('click',function(e){

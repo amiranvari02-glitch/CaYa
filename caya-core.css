@@ -1,0 +1,107 @@
+/* Shared styles for the Caya engineering data pages (Equipment, Materials, Damage Mechanisms, Inspection Methods) */
+a.nav-item{text-decoration:none}
+.page-actions{display:flex;gap:10px;flex-shrink:0;flex-wrap:wrap}
+.notice{background:#f3e6ef;color:#6d0f47;border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.5;margin-bottom:20px}
+.notice.warn{background:#fff4e0;color:#7a4a00}
+.banner{border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.5;margin-bottom:16px}
+.banner[hidden]{display:none}
+.banner.ok{background:#e8f5ec;color:#17603a}
+.banner.err{background:#fdecef;color:#8a1230}
+.count{font-size:11px;color:#777d89;margin:8px 2px 0}
+.nr{color:#8a8e99}
+.status-badge.inactive{background:#eceef2;color:#5b6070}
+.row-actions{display:flex;gap:14px;white-space:nowrap}
+.row-actions .link-btn{font-size:12px}
+.toolbar-grid{display:grid;gap:12px;margin:18px 0}
+.section+.section{margin-top:34px;padding-top:28px;border-top:1px solid #e6e6ea}
+.subhead{margin:0 0 4px;font-size:16px}
+.muted{color:#6c717d;font-size:12px;line-height:1.5}
+.cell-wrap{max-width:260px;white-space:normal;line-height:1.4}
+.link-cell{color:#111318;font-weight:700;text-decoration:none}
+.link-cell:hover{color:#d1007a;text-decoration:underline}
+
+/* summary chips */
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.stat{padding:8px 14px;border-radius:8px;font-size:12px;font-weight:700}
+.stat.blue{background:#eaf1fb;color:#255a9b}
+.stat.amber{background:#fdf1de;color:#a35d00}
+.stat.red{background:#fbe7e7;color:#a12626}
+
+/* modal */
+.modal{display:none;position:fixed;inset:0;background:rgba(8,9,12,.5);align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal.open{display:flex}
+.modal-card{background:#fff;width:min(780px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:14px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.modal-card:focus{outline:none}
+.modal-card h2{margin:0 0 6px;font-size:20px}
+.modal-card h4{margin:22px 0 12px;font-size:13px}
+.modal-sub{margin:0 0 18px;color:#6c717d;font-size:12px;line-height:1.5}
+.modal-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 16px}
+.field{margin:0}
+.field.wide{grid-column:1/-1}
+.field label{display:block;font-weight:700;font-size:12px;margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #d4d8df;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#161820}
+.field textarea{resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#d1007a;box-shadow:0 0 0 3px rgba(209,0,122,.10)}
+.hint{font-size:11px;color:#6c717d;margin-top:5px;line-height:1.5}
+.req{color:#b00066}
+.section-note{font-size:11px;color:#6c717d;margin:-4px 0 12px;line-height:1.5}
+.form-error{background:#fdecef;border:1px solid #f3b8c4;color:#8a1230;border-radius:8px;padding:10px 14px;font-size:12px;margin-bottom:16px;line-height:1.5}
+.form-error[hidden]{display:none}
+.form-error ul{margin:0;padding-left:18px}
+.revision-box{margin-top:22px;padding:14px;border:1px solid #e1e1e6;border-radius:8px;background:#fbfbfc}
+.revision-box p{margin:0 0 10px;font-size:12px;color:#6c717d;line-height:1.5}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.meta span{border:1px solid #e5e7eb;border-radius:999px;padding:4px 10px;font-size:12px;background:#fff}
+.kv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px;margin:0}
+.kv-grid>div{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;background:#fbfbfc}
+.kv-grid dt{font-size:11px;color:#7b808b;margin-bottom:5px}
+.kv-grid dd{margin:0;font-size:13px;font-weight:600;color:#111318;overflow-wrap:anywhere;white-space:pre-wrap}
+.kv-grid .wide{grid-column:1/-1}
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th,.mini-table td{text-align:left;padding:8px;border-bottom:1px solid #e6e6ea;vertical-align:top}
+.mini-table th{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#777c89;background:#fafafd}
+.mini-table input,.mini-table select{width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #d4d8df;border-radius:6px;font:inherit;font-size:12px;background:#fff}
+.rows-editor .secondary-btn{margin-top:10px}
+.chg{margin:6px 0 0;padding-left:16px;color:#4b5060}
+.plain-list{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+
+/* equipment detail */
+.detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.detail-head h2{margin:6px 0 0;font-size:24px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip-pill{border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;background:#eaf1fb;color:#255a9b}
+.chip-pill.green{background:#e6f4ea;color:#17603a}
+.chip-pill.amber{background:#fdf1de;color:#a35d00}
+.chip-pill.grey{background:#eceef2;color:#5b6070}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px;border-bottom:1px solid #e6e6ea;padding-bottom:0}
+.tab{padding:11px 18px;border:1px solid #e0e0e5;border-bottom:none;border-radius:9px 9px 0 0;background:#fff;color:#4b5060;text-decoration:none;font-size:13px;font-weight:600}
+.tab:hover{color:#111318;background:#fafafd}
+.tab.active{background:#111827;color:#fff;border-color:#111827}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.panel{border:1px solid #e5e7eb;border-radius:14px;padding:22px;background:#fff}
+.panel+.panel{margin-top:20px}
+.panel h3{margin:0 0 16px;font-size:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.panel-head h3{margin:0}
+.pairs{display:grid;grid-template-columns:150px 1fr;gap:12px 16px;margin:0;font-size:13px}
+.pairs dt{color:#6c717d;font-weight:700;font-size:12px;padding-top:1px}
+.pairs dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.note-box{border:1px solid #e5e7eb;border-radius:10px;padding:14px;background:#fbfbfc;min-height:70px;font-size:13px;line-height:1.6;white-space:pre-wrap}
+.rule{margin-top:16px;padding:12px 14px;border-radius:8px;background:#f3e6ef;color:#6d0f47;font-size:12px;line-height:1.5}
+.doc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.doc-card{border:1px solid #e5e7eb;border-radius:10px;padding:14px;text-align:center;background:#fbfbfc}
+.doc-card strong{display:block;font-size:13px;margin-bottom:6px}
+.doc-card .ok{color:#17803d;font-weight:700}
+.doc-card .miss{color:#a35d00;font-weight:700}
+.doc-card small{display:block;margin-top:4px;color:#6c717d;font-size:11px}
+.mech-list{display:grid;gap:10px}
+.mech-chip{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 16px;border-radius:10px;background:#f8edf3;border:1px solid transparent;cursor:pointer;text-align:left;font:inherit;width:100%}
+.mech-chip strong{font-size:13px;color:#8a0c55}
+.mech-chip span{font-size:12px;color:#4b5060}
+.mech-chip.active{border-color:#d1007a}
+.mech-chip:focus-visible{outline:2px solid #d1007a}
+.back-link{display:inline-block;margin-bottom:6px;font-size:12px;font-weight:700;color:#6c717d;text-decoration:none}
+.back-link:hover{color:#d1007a}
+@media(max-width:900px){.two-col{grid-template-columns:1fr!important}.doc-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.modal-grid,.kv-grid{grid-template-columns:1fr}.modal-card{padding:20px}.pairs{grid-template-columns:1fr}.toolbar-grid{grid-template-columns:1fr!important}}

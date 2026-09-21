@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caya — NDT / Inspection Method Library</title>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="caya-core.css?v=10">
+</head>
+<body>
+<script src="caya-core.js?v=10"></script>
+<script src="caya-models.js?v=10"></script>
+<script>
+(function(){
+'use strict';
+var C=CayaCore,M=CayaModels,esc=C.esc;
+M.init();
+var view=C.shell({active:'methods',title:'NDT / Inspection Method Library'});
+function short(t){return t?'<div class="cell-wrap">'+esc(t)+'</div>':'<span class="nr">Not reported</span>';}
+
+var ctrl=C.crud({
+  name:'mth',entity:M.methods,noun:'Method',sections:M.methods.cfg.sections,addLabel:'+ Add New Method / Technique',addDefaults:{kind:'Method'},
+  searchPlaceholder:'Search method or technique...',emptyText:'No methods yet. Add the first method.',
+  title:function(r){return r.code+' | '+r.name;},
+  search:function(r){return [r.id,r.code,r.name,r.typicalDefects,r.suitableMaterial].join(' ');},
+  filters:[{label:'All Types',options:function(){return ['Method','Technique'];},match:function(r,v){return r.kind===v;}}],
+  columns:[
+    {label:'Method',render:function(r){
+      var p=r.parentId?M.methods.find(r.parentId):null;
+      return '<strong>'+esc(r.code)+'</strong>'+(p?'<div class="muted">under '+esc(p.code)+'</div>':'');}},
+    {label:'Primary Use',render:function(r){return esc(r.name);}},
+    {label:'Type',render:function(r){return C.cell(M.methods.field('kind'),r.kind);}},
+    {label:'Typical Defects / Condition',render:function(r){return short(r.typicalDefects);}},
+    {label:'Suitable Material',render:function(r){return C.cell(M.methods.field('suitableMaterial'),r.suitableMaterial);}},
+    {label:'Preparation',render:function(r){return short(r.preparation);}}
+  ],
+  viewExtra:function(r){
+    var t=M.methods.items.filter(function(x){return x.parentId===r.id;});
+    var used=M.inspections.items.filter(function(i){return i.methodId===r.id;}).length;
+    return (t.length?'<h4>Techniques under this method</h4><ul class="plain-list">'+t.map(function(x){return '<li>'+esc(x.code)+' - '+esc(x.name)+'</li>';}).join('')+'</ul>':'')+'<h4>Use in inspection reports</h4><p class="muted">'+used+' inspection report'+(used===1?'':'s')+' reference this method.</p>';
+  },
+  validate:function(m,id){
+    var errs=[];
+    if(m.kind==='Technique'&&!m.parentId)errs.push('A technique needs a parent method.');
+    if(m.kind==='Method'&&m.parentId)errs.push('A method cannot have a parent method. Change the record type to Technique or clear the parent.');
+    if(id&&m.parentId===id)errs.push('A record cannot be its own parent.');
+    return errs;
+  }
+});
+
+view.innerHTML='<div class="equipment-header"><div><h2>NDT / Inspection Method Library</h2><p class="placeholder">Reusable method and technique records. Each stores applicability, preparation and the variables that define how it is executed.</p></div><div class="page-actions">'+ctrl.addButtonHtml()+C.backupButtonsHtml()+'</div></div>'+
+  '<div class="rule">NDT variables stored for every method or technique: equipment, sensitivity / calibration, coverage, surface condition, temperature, geometry, access, personnel qualification, acceptance criteria, procedure / standard and evidence file.</div><div id="mth-container"></div>';
+ctrl.cfg.container=C.$('mth-container');
+ctrl.mount();
+C.onStorage=function(){M.init();ctrl.refresh();};
+})();
+</script>
+</body>
+</html>

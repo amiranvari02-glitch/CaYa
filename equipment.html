@@ -1,94 +1,187 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Caya — Equipment</title><link rel="stylesheet" href="styles.css">
-<style>
-.record-header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}
-.record-title{display:flex;align-items:center;gap:14px}.record-title h2{margin:0}.record-tag{font-family:monospace;background:#0b1020;color:#fff;padding:7px 11px;border-radius:6px}
-.record-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.meta-chip{border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:5px 10px;font-size:12px}.meta-chip strong{color:#0b1020}
-.tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;margin-bottom:20px;overflow:auto}.tab{border:0;background:transparent;padding:12px 16px;cursor:pointer;font-weight:600;color:#6b7280;white-space:nowrap;border-bottom:3px solid transparent}.tab.active{color:#d1007a;border-bottom-color:#d1007a}
-.tab-panel{display:none}.tab-panel.active{display:block}.section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.section-title h3{margin:0}.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.info-card{border:1px solid #e5e7eb;border-radius:10px;padding:14px;background:#fff}.info-card label{display:block;font-size:11px;text-transform:uppercase;color:#6b7280;margin-bottom:6px}.info-card div{font-weight:600;color:#111827}.subsection{margin-top:22px}.subsection h4{margin:0 0 12px}.record-table{width:100%;border-collapse:collapse;background:#fff}.record-table th,.record-table td{padding:12px 10px;border-bottom:1px solid #e5e7eb;text-align:left;font-size:13px}.record-table th{font-size:11px;text-transform:uppercase;color:#6b7280;background:#f8fafc}.empty-note{padding:25px;border:1px dashed #d1d5db;border-radius:10px;color:#6b7280;background:#fafafa}.document-icon{font-size:18px;margin-right:7px}.back-btn{margin-bottom:16px}
-a.nav-item{text-decoration:none}
-@media(max-width:900px){.info-grid{grid-template-columns:repeat(2,1fr)}.record-header{flex-direction:column}}
-@media(max-width:600px){.info-grid{grid-template-columns:1fr}}
-</style></head>
-<body><div class="app-shell">
-<aside class="sidebar"><div class="brand"><div class="brand-mark">C</div><div><strong>CAYA</strong><span>Asset Integrity</span></div></div><div class="sidebar-caption">CSAS v1.0 • MVP</div>
-<nav id="main-nav" aria-label="Main navigation">
-<a class="nav-item" href="index.html"><span class="nav-icon">⌂</span>Dashboard</a><div class="nav-group">ENGINEERING DATA</div>
-<a class="nav-item active" href="equipment.html"><span class="nav-icon">▣</span>Equipment</a>
-<a class="nav-item" href="index.html#components"><span class="nav-icon">◫</span>Components</a><a class="nav-item" href="services.html?v=9"><span class="nav-icon">≋</span>Services &amp; Fluids</a><a class="nav-item" href="index.html#materials"><span class="nav-icon">◆</span>Materials</a><a class="nav-item" href="index.html#damage"><span class="nav-icon">△</span>Damage Mechanisms</a><a class="nav-item" href="index.html#methods"><span class="nav-icon">◎</span>Inspection Methods</a><a class="nav-item" href="index.html#references"><span class="nav-icon">▤</span>Engineering References</a>
-<div class="nav-group">INTEGRITY</div><a class="nav-item" href="index.html#inspection"><span class="nav-icon">✓</span>Inspection</a><a class="nav-item" href="index.html#corrosion"><span class="nav-icon">◒</span>Corrosion</a><a class="nav-item" href="index.html#rbi"><span class="nav-icon">◈</span>RBI</a><a class="nav-item" href="index.html#ffs"><span class="nav-icon">◇</span>FFS</a><a class="nav-item" href="index.html#iow"><span class="nav-icon">↕</span>IOW</a>
-<div class="nav-group">SYSTEM</div><a class="nav-item" href="index.html#calculation"><span class="nav-icon">Σ</span>Calculation</a><a class="nav-item" href="index.html#workflow"><span class="nav-icon">⇄</span>Workflow</a><a class="nav-item" href="index.html#documents"><span class="nav-icon">▧</span>Documents</a><a class="nav-item" href="index.html#administration"><span class="nav-icon">⚙</span>Administration</a>
-</nav></aside>
-<main class="main-content"><header class="topbar"><div><span class="eyebrow">ASSET INTEGRITY MANAGEMENT</span><h1>Equipment</h1></div><div class="topbar-actions"><span class="environment">DEVELOPMENT</span><span class="topbar-status"><span class="status-dot"></span>Caya MVP</span></div></header>
-<section class="content">
-
-<div id="equipment-list" class="page-panel equipment-page">
-<div class="equipment-header"><div><h2>Equipment</h2><p class="placeholder">Primary physical asset records and controlled engineering data.</p></div></div>
-<div class="equipment-toolbar"><input class="search-input" type="search" placeholder="Search equipment by tag, name or service..."><select class="filter-select"><option>All Types</option></select><select class="filter-select"><option>All Statuses</option></select></div>
-<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Tag</th><th>Description</th><th>Type</th><th>Service</th><th>Unit</th><th>Status</th><th>Revision</th></tr></thead><tbody><tr><td><button class="link-btn" type="button" onclick="showRecord()">42-V-30001</button></td><td>Quench Water Tower</td><td>Column / Tower</td><td>Quench Water</td><td>LDPE</td><td><span class="status-badge">In Service</span></td><td>Rev. 01</td></tr></tbody></table></div>
-</div>
-
-<div id="equipment-record" class="page-panel equipment-page" style="display:none">
-<button class="secondary-btn back-btn" type="button" onclick="showList()">← Back to Equipment List</button>
-<div class="record-header"><div><div class="record-title"><span class="record-tag">42-V-30001</span><h2>Quench Water Tower</h2></div><div class="record-meta"><span class="meta-chip"><strong>Type:</strong> Column / Tower</span><span class="meta-chip"><strong>Unit:</strong> LDPE</span><span class="meta-chip"><strong>Status:</strong> In Service</span><span class="meta-chip"><strong>Revision:</strong> 01</span></div></div></div>
-
-<div class="tabs" role="tablist">
-<button class="tab active" onclick="openTab('basic',this)">Basic Information</button>
-<button class="tab" onclick="openTab('details',this)">Equipment Details</button>
-<button class="tab" onclick="openTab('inspection',this)">Inspection History</button>
-<button class="tab" onclick="openTab('rbi',this)">RBI Assessments</button>
-<button class="tab" onclick="openTab('documents',this)">Documents</button>
-</div>
-
-<div id="basic" class="tab-panel active">
-<div class="section-title"><h3>Basic Information</h3></div>
-<div class="info-grid">
-<div class="info-card"><label>Equipment Tag</label><div>42-V-30001</div></div><div class="info-card"><label>Equipment Name</label><div>Quench Water Tower</div></div><div class="info-card"><label>Equipment Type</label><div>Column / Tower</div></div>
-<div class="info-card"><label>Plant / Unit</label><div>LDPE</div></div><div class="info-card"><label>Area</label><div>Quench Section</div></div><div class="info-card"><label>Service / Fluid</label><div>Quench Water</div></div>
-<div class="info-card"><label>Equipment Status</label><div>In Service</div></div><div class="info-card"><label>Manufacturer</label><div>Sample Manufacturer</div></div><div class="info-card"><label>Manufacturer Serial No.</label><div>QWT-30001</div></div>
-<div class="info-card"><label>Year of Manufacture</label><div>2018</div></div><div class="info-card"><label>Installation Date</label><div>2019</div></div><div class="info-card"><label>Commissioning Date</label><div>2019</div></div>
-</div></div>
-
-<div id="details" class="tab-panel">
-<div class="section-title"><h3>Equipment Details</h3></div>
-<div class="subsection"><h4>Operating Conditions</h4><div class="info-grid"><div class="info-card"><label>Operating Temperature</label><div>85 °C</div></div><div class="info-card"><label>Operating Pressure</label><div>3.5 barg</div></div><div class="info-card"><label>Service State</label><div>Continuous Service</div></div></div></div>
-<div class="subsection"><h4>Design Conditions</h4><div class="info-grid"><div class="info-card"><label>Design Temperature</label><div>120 °C</div></div><div class="info-card"><label>Design Pressure</label><div>6 barg</div></div><div class="info-card"><label>Design Code</label><div>ASME Section VIII</div></div></div></div>
-<div class="subsection"><h4>Process / Environment Indicators</h4><div class="info-grid"><div class="info-card"><label>H₂S</label><div>Not Reported</div></div><div class="info-card"><label>CO₂</label><div>Not Reported</div></div><div class="info-card"><label>Chloride</label><div>150 ppm</div></div><div class="info-card"><label>Water</label><div>Present</div></div><div class="info-card"><label>Amine</label><div>None</div></div><div class="info-card"><label>Steam</label><div>None</div></div></div></div>
-<div class="subsection"><h4>Engineering Scope</h4><div class="info-grid"><div class="info-card"><label>Material</label><div>Carbon Steel</div></div><div class="info-card"><label>Nominal Thickness</label><div>10 mm</div></div><div class="info-card"><label>Insulation</label><div>Insulated</div></div><div class="info-card"><label>Corrosion Loop</label><div>QL-01</div></div><div class="info-card"><label>Components</label><div>Shell, Head, Nozzles</div></div><div class="info-card"><label>Initial Damage Mechanisms</label><div>General Corrosion / CUI</div></div></div></div>
-</div>
-
-<div id="inspection" class="tab-panel">
-<div class="section-title"><h3>Inspection History</h3></div>
-<table class="record-table"><thead><tr><th>Date</th><th>Inspection Type</th><th>Method</th><th>Finding</th><th>Report No.</th><th>Status</th></tr></thead><tbody>
-<tr><td>2025-11-18</td><td>External Inspection</td><td>VT</td><td>Coating condition acceptable; no significant external damage observed.</td><td>INS-42-V-30001-25-01</td><td>Completed</td></tr>
-<tr><td>2024-10-12</td><td>UT Thickness Measurement</td><td>UTWT</td><td>Thickness readings within acceptable range; monitoring continued.</td><td>INS-42-V-30001-24-02</td><td>Completed</td></tr>
-<tr><td>2023-09-05</td><td>Internal Inspection</td><td>VT + UT</td><td>Internal surfaces visually acceptable with localized corrosion indications.</td><td>INS-42-V-30001-23-03</td><td>Completed</td></tr>
-</tbody></table>
-</div>
-
-<div id="rbi" class="tab-panel">
-<div class="section-title"><h3>RBI Assessments</h3></div>
-<table class="record-table"><thead><tr><th>RBI No.</th><th>Revision</th><th>Assessment Date</th><th>PoF</th><th>CoF</th><th>Risk</th><th>Inspection Interval</th><th>Status</th></tr></thead><tbody>
-<tr><td>RBI-42-V-30001</td><td>Rev. 01</td><td>2024-11-20</td><td>2</td><td>3</td><td>Medium</td><td>60 months</td><td>Current</td></tr>
-<tr><td>RBI-42-V-30001</td><td>Rev. 00</td><td>2021-10-14</td><td>2</td><td>3</td><td>Medium</td><td>60 months</td><td>Superseded</td></tr>
-</tbody></table>
-</div>
-
-<div id="documents" class="tab-panel">
-<div class="section-title"><h3>Equipment Documents</h3></div>
-<table class="record-table"><thead><tr><th>Document No.</th><th>Document Type</th><th>Revision</th><th>Date</th><th>Description</th><th>File</th></tr></thead><tbody>
-<tr><td>P-ID-42-V-30001</td><td><span class="document-icon">▧</span>P&amp;ID</td><td>04</td><td>2025-03-10</td><td>Process and instrumentation diagram</td><td>Sample_P&amp;ID.pdf</td></tr>
-<tr><td>DS-42-V-30001</td><td><span class="document-icon">▧</span>Datasheet</td><td>03</td><td>2019-06-15</td><td>Equipment datasheet</td><td>42-V-30001_Datasheet.pdf</td></tr>
-<tr><td>DWG-42-V-30001</td><td><span class="document-icon">▧</span>GA Drawing</td><td>02</td><td>2019-05-22</td><td>General arrangement drawing</td><td>42-V-30001_GA.pdf</td></tr>
-<tr><td>RBI-42-V-30001</td><td><span class="document-icon">▧</span>RBI Report</td><td>01</td><td>2024-11-20</td><td>Current RBI assessment report</td><td>RBI_42-V-30001_Rev01.pdf</td></tr>
-<tr><td>INS-42-V-30001-25-01</td><td><span class="document-icon">▧</span>Inspection Report</td><td>00</td><td>2025-11-18</td><td>External inspection report</td><td>Inspection_2025.pdf</td></tr>
-</tbody></table>
-</div>
-</div>
-</section>
-<footer class="footer">Caya • Asset Integrity Management Platform • CSAS Version 1.0</footer></main></div>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caya — Equipment</title>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="caya-core.css?v=10">
+</head>
+<body>
+<script src="caya-core.js?v=10"></script>
+<script src="caya-models.js?v=10"></script>
 <script>
-function showRecord(){document.getElementById('equipment-list').style.display='none';document.getElementById('equipment-record').style.display='block';window.scrollTo(0,0)}
-function showList(){document.getElementById('equipment-record').style.display='none';document.getElementById('equipment-list').style.display='block';window.scrollTo(0,0)}
-function openTab(id,button){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');button.classList.add('active')}
-</script></body></html>
+(function(){
+'use strict';
+var C=CayaCore,M=CayaModels,esc=C.esc;
+M.init();
+var view=C.shell({active:'equipment',title:'Equipment'});
+var F=function(k){return M.equipment.field(k);};
+var current=null;
+function active(x){return x.status==='Active';}
+
+/* ---------- controllers ---------- */
+var eq=C.crud({
+  name:'eq',entity:M.equipment,noun:'Equipment',sections:M.equipment.cfg.sections,addLabel:'+ Add',compact:true,
+  searchPlaceholder:'Search tag or name',emptyText:'No equipment yet. Add the first equipment.',
+  title:function(r){return r.tag+' | '+r.name;},
+  search:function(r){return [r.id,r.tag,r.name,r.function].join(' ');},
+  filters:[
+    {label:'All Units',options:function(){return C.uniq(M.equipment.items.map(function(x){return x.unit;}));},match:function(r,v){return r.unit===v;}},
+    {label:'All Areas',options:function(){return C.uniq(M.equipment.items.map(function(x){return x.area;}));},match:function(r,v){return r.area===v;}},
+    {label:'All Categories',options:function(){return C.uniq(M.equipment.items.map(function(x){return x.inspectionCategory;}));},match:function(r,v){return r.inspectionCategory===v;}},
+    {label:'Insulation: All',options:function(){return ['Yes','No'];},match:function(r,v){return v==='Yes'?(!!r.insulation&&r.insulation!=='None'):r.insulation==='None';}}
+  ],
+  columns:[
+    {label:'Tag',render:function(r){return '<a class="link-cell" style="white-space:nowrap" href="#'+esc(r.id)+'">'+esc(r.tag)+'</a>'+(r.status==='Inactive'?' <span class="status-badge inactive">Inactive</span>':'');}},
+    {label:'Equipment Name',render:function(r){return esc(r.name);}},
+    {label:'Unit',render:function(r){return C.cell(F('unit'),r.unit);}},
+    {label:'Area',render:function(r){return C.cell(F('area'),r.area);}},
+    {label:'Type',render:function(r){return C.cell(F('equipmentType'),r.equipmentType);}},
+    {label:'Service / Fluid',render:function(r){var n=r.serviceId?M.serviceName(r.serviceId):null;return n?esc(n):C.cell(F('serviceText'),r.serviceText);}},
+    {label:'Material',render:function(r){var m=r.materialId?M.materials.find(r.materialId):null;return m?esc(m.title):C.cell(F('materialText'),r.materialText);}},
+    {label:'Insulation',render:function(r){return r.insulation?(r.insulation==='None'?'No':'Yes'):'<span class="nr">Not reported</span>';}},
+    {label:'Inspection Category',render:function(r){return C.cell(F('inspectionCategory'),r.inspectionCategory);}},
+    {label:'RBI Criticality',render:function(r){return C.cell(F('rbiCriticality'),r.rbiCriticality);}},
+    {label:'Condition',render:function(r){return C.cell(F('condition'),r.condition);}}
+  ],
+  validate:function(m){
+    var e=[];
+    if(m.opTemp!==null&&m.opTemp!==undefined&&m.designTemp!==null&&m.designTemp!==undefined&&m.opTemp>m.designTemp)e.push('Operating temperature is higher than design temperature. Check the values.');
+    if(m.opPressure!==null&&m.opPressure!==undefined&&m.designPressure!==null&&m.designPressure!==undefined&&m.opPressure>m.designPressure)e.push('Operating pressure is higher than design pressure. Check the values.');
+    return e;
+  },
+  toggleWarn:function(r,deact){
+    if(!deact)return '';
+    var d=M.documents.items.filter(function(x){return x.equipmentId===r.id&&active(x);}).length;
+    var i=M.inspections.items.filter(function(x){return x.equipmentId===r.id&&active(x);}).length;
+    return (d||i)?'<div class="notice warn">This equipment has '+d+' document record'+(d===1?'':'s')+' and '+i+' inspection report'+(i===1?'':'s')+'. They stay on file and remain traceable.</div>':'';
+  },
+  onCreated:function(rec){window.location.hash=rec.id;},
+  onChange:function(){refreshView();}
+});
+eq.rowActions=function(r){
+  return '<div class="row-actions"><a class="link-btn" style="text-decoration:none" href="#'+esc(r.id)+'">Open</a><button class="link-btn" type="button" data-action="eq-edit" data-id="'+esc(r.id)+'">Edit</button><button class="link-btn" type="button" data-action="eq-toggle" data-id="'+esc(r.id)+'">'+(r.status==='Active'?'Deactivate':'Reactivate')+'</button></div>';
+};
+
+var doc=C.crud({
+  name:'doc',entity:M.documents,noun:'Document',sections:M.documents.cfg.sections,formSections:M.docForm,
+  title:function(r){return r.docType+' | '+r.title;},
+  onChange:function(){refreshView();}
+});
+var ins=C.crud({
+  name:'ins',entity:M.inspections,noun:'Inspection report',sections:M.inspections.cfg.sections,formSections:M.inspForm,
+  title:function(r){return r.title+' | '+(r.date||'');},
+  validate:function(m){
+    var e=[];
+    if(m.finding==='Yes'){
+      if(C.isBlank(m.defect))e.push('Defect is required when Finding is Yes.');
+      if(C.isBlank(m.disposition))e.push('Disposition is required when Finding is Yes.');
+    }
+    return e;
+  },
+  onChange:function(){refreshView();}
+});
+
+/* ---------- list view ---------- */
+function renderStats(){
+  var el=C.$('eq-stats');if(!el)return;
+  var act=M.equipment.items.filter(active);
+  var due=act.filter(function(e){return e.condition==='Inspection Due';}).length;
+  var fin=M.inspections.items.filter(function(i){return active(i)&&i.finding==='Yes';}).length;
+  el.innerHTML='<span class="stat blue">'+act.length+' Equipment</span><span class="stat amber">'+due+' Due</span><span class="stat red">'+fin+(fin===1?' Finding':' Findings')+'</span>';
+}
+function renderList(){
+  view.innerHTML='<div class="equipment-header"><div><h2>Equipment</h2><p class="placeholder">Engineering Data &rarr; Equipment | searchable master equipment list</p></div><div class="page-actions">'+eq.addButtonHtml()+C.backupButtonsHtml()+'</div></div><div id="eq-container"></div><div class="stats" id="eq-stats"></div><p class="muted" style="margin-top:16px"><strong>Click any equipment to open the Equipment Detail / Lifecycle view.</strong> Equipment is the primary engineering object. Linked Engineering Data, Inspection, Corrosion, RBI and FFS records remain traceable to it.</p>';
+  eq.cfg.container=C.$('eq-container');
+  eq.mount();
+  renderStats();
+}
+
+/* ---------- detail view ---------- */
+function pairs(keys,rec){
+  return '<dl class="pairs">'+keys.map(function(k){var f=F(k);return '<dt>'+esc(f.label)+'</dt><dd>'+C.cell(f,rec[k])+'</dd>';}).join('')+'</dl>';
+}
+function tabsHtml(rec,tab){
+  var nd=M.documents.items.filter(function(d){return d.equipmentId===rec.id&&active(d);}).length;
+  var ni=M.inspections.items.filter(function(i){return i.equipmentId===rec.id&&active(i);}).length;
+  var t=[['general','General Information'],['process','Process / Design Conditions'],['documents','Documents ('+nd+')'],['inspection','Inspection ('+ni+')']];
+  return '<nav class="tabs" aria-label="Equipment sections">'+t.map(function(x){return '<a class="tab'+(x[0]===tab?' active':'')+'" href="#'+esc(rec.id)+(x[0]==='general'?'':'/'+x[0])+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+esc(x[1])+'</a>';}).join('')+'</nav>';
+}
+function generalTab(rec){
+  return '<div class="two-col"><div>'+
+    '<div class="panel"><div class="panel-head"><h3>General Information</h3><button class="secondary-btn" type="button" data-action="eq-edit-general" data-id="'+esc(rec.id)+'">Edit</button></div>'+pairs(['name','function','unit','area','equipmentType','insulation','paintCoating','category','concernType'],rec)+'</div>'+
+    '<div class="panel"><h3>Classification</h3>'+pairs(['materialId','materialText','inspectionCategory','rbiCriticality'],rec)+'</div></div><div>'+
+    '<div class="panel"><h3>Equipment Description</h3><div class="note-box">'+(rec.description?esc(rec.description):'<span class="nr">Free engineering notes / operating context / special inspection considerations.</span>')+'</div></div>'+
+    '<div class="panel"><h3>Lifecycle &amp; Status</h3><dl class="pairs"><dt>Status</dt><dd>'+C.cell(F('condition'),rec.condition)+'</dd><dt>Revision</dt><dd>'+esc(rec.revision)+'</dd><dt>Last Update</dt><dd>'+esc(rec.updated||'-')+'</dd><dt>Owner</dt><dd>'+C.cell(F('owner'),rec.owner)+'</dd></dl></div></div></div>'+
+    C.historyHtml(rec.history).replace('<h4>','<h4 style="margin-top:28px">');
+}
+function processTab(rec){
+  return '<div class="two-col"><div class="panel"><div class="panel-head"><h3>Process / Design Conditions</h3><button class="secondary-btn" type="button" data-action="eq-edit-process" data-id="'+esc(rec.id)+'">Edit</button></div>'+
+    pairs(['serviceId','serviceText','phase','opTemp','designTemp','opPressure','designPressure','designCode','h2s','co2','corrosionLoop','normalNoFlow'],rec)+'</div>'+
+    '<div class="panel"><h3>Additional Process Inputs</h3>'+pairs(['flowVelocity','waterChemistry','ph','chloride','pressureCycle','startupShutdown','iowLimits','stressSources','processSource'],rec)+
+    '<div class="rule"><strong>Engineering rule:</strong> process values are source data. Changes create a new revision and remain traceable to the source record.</div></div></div>';
+}
+function documentsTab(rec){
+  var docs=M.documents.items.filter(function(d){return d.equipmentId===rec.id;});
+  var act=docs.filter(active);
+  var cards=M.coreDocTypes.map(function(t){
+    var m=act.filter(function(d){return d.docType===t;});
+    return '<div class="doc-card"><strong>'+esc(t)+'</strong>'+(m.length?'<span class="ok">&#10003; On record</span><small>'+esc(C.uniq(m.map(function(x){return x.format;})).join(', ')||'Format not reported')+'</small>':'<span class="miss">Missing</span>')+'</div>';
+  }).join('');
+  var rows=docs.slice().sort(function(a,b){return String(a.docType).localeCompare(String(b.docType))||C.byId(a,b);});
+  var D=function(k){return M.documents.field(k);};
+  var table=rows.length?'<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Type</th><th>Title / Number</th><th>Rev.</th><th>Issue Date</th><th>Source</th><th>Format</th><th>Location</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(function(d){return '<tr><td>'+esc(d.docType)+'</td><td><strong>'+esc(d.title)+'</strong></td><td>'+C.cell(D('docRevision'),d.docRevision)+'</td><td>'+C.cell(D('issueDate'),d.issueDate)+'</td><td>'+C.cell(D('source'),d.source)+'</td><td>'+C.cell(D('format'),d.format)+'</td><td><div class="cell-wrap">'+C.cell(D('location'),d.location)+'</div></td><td>'+C.cell(D('access'),d.access)+'</td><td>'+C.badge(d.status)+'</td><td>'+doc.rowActions(d)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">No documents registered for this equipment.</div>';
+  return '<div class="panel"><div class="panel-head"><h3>Documents &amp; Engineering Records</h3><button class="primary-btn" type="button" data-action="eq-doc-add" data-id="'+esc(rec.id)+'">+ Add Document</button></div><div class="doc-grid">'+cards+'</div>'+table+
+    '<p class="muted" style="margin-top:14px">Document type &bull; revision &bull; issue date &bull; source &bull; linked equipment revision &bull; access control. Caya keeps the register record and the file location; the files themselves stay in your document system.</p></div>';
+}
+function inspectionTab(rec){
+  var rows=M.inspections.items.filter(function(i){return i.equipmentId===rec.id;}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||C.byId(b,a);});
+  var I=function(k){return M.inspections.field(k);};
+  var table=rows.length?'<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Inspection Date</th><th>Inspector</th><th>Inspection Title</th><th>Method</th><th>File</th><th>Finding</th><th>FFS Link</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(function(i){
+      var ffs=i.ffsRef?esc(i.ffsRef):(i.disposition==='FFS required'?'<span class="miss" style="color:#a35d00;font-weight:700">Required</span>':'<span class="nr">—</span>');
+      var find=i.finding==='Yes'?'<strong style="color:#a12626">Yes</strong> <button class="link-btn" type="button" data-action="ins-view" data-id="'+esc(i.id)+'">Open &rarr;</button>':C.cell(I('finding'),i.finding);
+      return '<tr><td>'+esc(i.date||'-')+'</td><td>'+C.cell(I('inspector'),i.inspector)+'</td><td><strong>'+esc(i.title)+'</strong></td><td>'+C.cell(I('methodId'),i.methodId)+'</td><td>'+(i.fileRef?'<span style="color:#17803d;font-weight:700">&#10003;</span>':'<span class="nr">—</span>')+'</td><td>'+find+'</td><td>'+ffs+'</td><td>'+C.badge(i.status)+'</td><td>'+ins.rowActions(i)+'</td></tr>';
+    }).join('')+'</tbody></table></div>':'<div class="empty-state">No inspection reports for this equipment yet.</div>';
+  return '<div class="panel"><div class="panel-head"><h3>Inspection Results</h3><button class="primary-btn" type="button" data-action="eq-ins-add" data-id="'+esc(rec.id)+'">+ Add Report</button></div>'+table+
+    '<div class="rule"><strong>Finding</strong> = structured record: defect / mechanism / location / evidence / severity / disposition.<br><strong>Workflow:</strong> Finding &rarr; review &rarr; engineering assessment &rarr; FFS case when required &rarr; action / follow-up. The review and FFS steps will be added with the Workflow and FFS modules.</div></div>';
+}
+function renderDetail(rec,tab){
+  var cond=rec.condition,cls=cond==='In Service'?'green':(cond==='Inspection Due'?'amber':'grey');
+  var body=tab==='process'?processTab(rec):tab==='documents'?documentsTab(rec):tab==='inspection'?inspectionTab(rec):generalTab(rec);
+  view.innerHTML='<a class="back-link" href="#">&larr; All equipment</a><div class="detail-head"><div><h2>'+esc(rec.tag)+' &nbsp;|&nbsp; '+esc(rec.name)+'</h2><p class="muted">Equipment profile is revision-controlled; current condition is a dashboard view.</p></div><div class="chips">'+
+    (cond?'<span class="chip-pill '+cls+'">'+esc(cond)+'</span>':'')+'<span class="chip-pill">Rev. '+esc(rec.revision)+'</span>'+(rec.status==='Inactive'?'<span class="chip-pill grey">Inactive record</span>':'')+
+    '<button class="secondary-btn" type="button" data-action="eq-toggle" data-id="'+esc(rec.id)+'">'+(rec.status==='Active'?'Deactivate':'Reactivate')+'</button></div></div>'+tabsHtml(rec,tab)+body;
+}
+
+/* ---------- routing ---------- */
+function route(){
+  var h=decodeURIComponent(window.location.hash.replace(/^#/,''));
+  if(!h){current=null;renderList();return;}
+  var p=h.split('/'),rec=M.equipment.find(p[0]);
+  if(!rec){current=null;renderList();C.notify('Equipment '+p[0]+' was not found.','err');return;}
+  var tab=['general','process','documents','inspection'].indexOf(p[1])>=0?p[1]:'general';
+  current={id:rec.id,tab:tab};
+  renderDetail(rec,tab);
+  window.scrollTo(0,0);
+}
+function refreshView(){
+  if(current){var rec=M.equipment.find(current.id);if(rec)renderDetail(rec,current.tab);}
+  else renderStats();
+}
+C.onAction=function(a,id){
+  var rec=M.equipment.find(id);
+  if(a==='eq-edit-general')eq.openEdit(id,M.EQ_GENERAL);
+  else if(a==='eq-edit-process')eq.openEdit(id,M.EQ_PROCESS);
+  else if(a==='eq-doc-add'&&rec)doc.openAdd({sections:M.docForm,preset:{equipmentId:id},defaults:{linkedRevision:rec.revision}});
+  else if(a==='eq-ins-add'&&rec)ins.openAdd({sections:M.inspForm,preset:{equipmentId:id},defaults:{date:C.today()}});
+};
+C.onStorage=function(){M.init();route();};
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+</body>
+</html>

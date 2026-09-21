@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caya — Materials Database</title>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="caya-core.css?v=10">
+</head>
+<body>
+<script src="caya-core.js?v=10"></script>
+<script src="caya-models.js?v=10"></script>
+<script>
+(function(){
+'use strict';
+var C=CayaCore,M=CayaModels,esc=C.esc;
+M.init();
+var view=C.shell({active:'materials',title:'Materials Database'});
+
+var ctrl=C.crud({
+  name:'mat',entity:M.materials,noun:'Material',sections:M.materials.cfg.sections,addLabel:'+ Add Material',
+  searchPlaceholder:'Search material, e.g. ASTM A516 Gr.70 / carbon steel...',emptyText:'No materials yet. Add the first material.',
+  title:function(r){return r.title+' | '+r.standardGrade;},
+  search:function(r){return [r.id,r.title,r.standardGrade,r.family,r.productForm,r.uns,r.notes].join(' ');},
+  filters:[
+    {label:'All Families',options:function(){return C.uniq(M.lists.families.concat(M.materials.items.map(function(x){return x.family;})));},match:function(r,v){return r.family===v;}},
+    {label:'All Product Forms',options:function(){return C.uniq(M.lists.forms.concat(M.materials.items.map(function(x){return x.productForm;})));},match:function(r,v){return r.productForm===v;}}
+  ],
+  columns:[
+    {label:'Material Title',render:function(r){return '<strong>'+esc(r.title)+'</strong>';}},
+    {label:'Standard / Grade',render:function(r){return esc(r.standardGrade);}},
+    {label:'Product Form',render:function(r){return C.cell(M.materials.field('productForm'),r.productForm);}},
+    {label:'Material Family',render:function(r){return C.cell(M.materials.field('family'),r.family);}},
+    {label:'Heat Treatment',render:function(r){return C.cell(M.materials.field('heatTreatment'),r.heatTreatment);}},
+    {label:'Temp Limit',render:function(r){
+      var range=(r.tempLimitMin!==null||r.tempLimitMax!==null)?((r.tempLimitMin!==null?r.tempLimitMin:'')+' to '+(r.tempLimitMax!==null?r.tempLimitMax:'')+' °C'):'';
+      var txt=[range,r.tempLimitSource].filter(Boolean).join(' / ');
+      return txt?esc(txt):'<span class="nr">Not reported</span>';}},
+    {label:'Notes',render:function(r){return r.notes?'<div class="cell-wrap">'+esc(r.notes)+'</div>':'<span class="nr">—</span>';}}
+  ],
+  viewExtra:function(r){
+    var n=M.equipment.items.filter(function(e){return e.materialId===r.id;});
+    return '<h4>Used by equipment</h4>'+(n.length?'<ul class="plain-list">'+n.map(function(e){return '<li>'+esc(e.tag)+' - '+esc(e.name)+'</li>';}).join('')+'</ul>':'<p class="nr">No equipment uses this material.</p>');
+  },
+  toggleWarn:function(r,deact){
+    var n=M.equipment.items.filter(function(e){return e.materialId===r.id&&e.status==='Active';});
+    return deact&&n.length?'<div class="notice warn">'+n.length+' active equipment record'+(n.length>1?'s use':' uses')+' this material: '+esc(n.map(function(e){return e.tag;}).join(', '))+'. They keep the reference, but new records cannot select an inactive material.</div>':'';
+  }
+});
+
+view.innerHTML='<div class="equipment-header"><div><h2>Materials Database</h2><p class="placeholder">Reusable material master data for engineering, damage mechanisms, inspection and FFS. Caya does not supply allowable stress values: enter them from your licensed ASME Section II-D copy.</p></div><div class="page-actions">'+ctrl.addButtonHtml()+C.backupButtonsHtml()+'</div></div><div id="mat-container"></div>';
+ctrl.cfg.container=C.$('mat-container');
+ctrl.mount();
+C.onStorage=function(){M.init();ctrl.refresh();};
+})();
+</script>
+</body>
+</html>
