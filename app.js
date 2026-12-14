@@ -8,7 +8,7 @@ const pages={
  materials:{title:'Materials',redirect:'materials.html?v=10'},
  damage:{title:'Damage Mechanisms',redirect:'damage.html?v=10'},
  methods:{title:'Inspection Methods',redirect:'methods.html?v=10'},
- references:{title:'Engineering References',desc:'Controlled standards, procedures, specifications, technical papers, manufacturer references and company engineering practices.'},
+ references:{title:'Engineering References',redirect:'reference-register.html?v=10'},
  inspection:{title:'Inspection',desc:'Inspection requirements, plans, tasks, execution, locations, TML/CML, measurements, NDT results, findings, evidence and achieved effectiveness.'},
  corrosion:{title:'Corrosion',desc:'Corrosion and degradation assessment. Corrosion calculations are owned here; corrosion rate does not independently determine the RBI interval.'},
  rbi:{title:'RBI',desc:'Risk-Based Inspection engineering assessment: PoF, CoF, risk, risk drivers, risk target, required inspection effectiveness, inspection strategy and interval.'},

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caya — Reference Register</title>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="caya-core.css?v=10">
+<style>
+.rr-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.rr-bar>*{padding:7px 9px}
+.rr-note{background:#fff4e0;color:#7a4a00;border-radius:8px;padding:10px 14px;font-size:12px}
+td.edit{cursor:text}td.edit:hover{background:#f9eef4}
+.cell-in{width:100%;min-width:110px;box-sizing:border-box;padding:6px;font:inherit;font-size:12px}
+.err{color:#b00020;font-size:11px}
+.tag{border-radius:999px;padding:2px 9px;font-size:11px;white-space:nowrap}
+.s-Active{background:#e8f5ec;color:#17603a}.s-Superseded{background:#eceef2;color:#5b6070}.s-Draft{background:#fff3c4;color:#765a00}
+.c-Code{background:#e6effc;color:#1b4f9c}.c-Standard{background:#f1e8fb;color:#5b2a9a}.c-Procedure{background:#e0f4f2;color:#0d665e}.c-Guideline{background:#fdebdd;color:#964009}
+</style>
+</head>
+<body>
+<script src="caya-core.js?v=10"></script>
+<script>
+(function(){
+'use strict';
+/* Other modules store only the ID as a foreign key: ComponentTypes.DesignCodeRef, CalculationTemplates.DesignCodeRef,
+   Fluid/Stream.ReferenceRef, InspectionPlan.ProcedureRef, RBI.GuidelineRef. The register never points back. */
+var C=CayaCore,esc=C.esc,KEY='caya-references';
+var COLS=[{k:'refNumber',l:'Ref. Number *'},{k:'title',l:'Title *'},{k:'category',l:'Category',o:['Code','Standard','Procedure','Guideline']},{k:'edition',l:'Edition'},{k:'issueDate',l:'Issue Date',t:'date'},{k:'status',l:'Status',o:['Active','Superseded','Draft']},{k:'fileRef',l:'File / Link'},{k:'remarks',l:'Remarks'}];
+var items=C.readRaw(KEY),draft={};
+/* number|title|category|edition|issue date|remarks */
+if(!items){
+  items=['ASME-VIII-1-2025|ASME BPVC Section VIII Division 1|Code|2025|2025-07-01|','ASME-VIII-2-2025|ASME BPVC Section VIII Division 2|Code|2025|2025-07-01|','ASME-B31.3-2024|ASME B31.3 Process Piping|Code|2024||','API-510-2022|API 510 Pressure Vessel Inspection Code|Code|11th Ed.|2022-10-01|','API-570-2024|API 570 Piping Inspection Code|Code|5th Ed.|2024-02-01|Addendum 1 (2025)',
+  'API-571-2020|API 571 Damage Mechanisms Affecting Fixed Equipment|Standard|3rd Ed.|2020-03-01|','API-579-2021|API 579-1/ASME FFS-1 Fitness-For-Service|Standard|2021||','API-610-2021|API 610 Centrifugal Pumps|Standard|12th Ed.|2021-01-01|','API-618-2024|API 618 Reciprocating Compressors|Standard|6th Ed.|2024-05-01|','NACE-MR0175-2015|NACE MR0175/ISO 15156|Standard|2015||Check for a later edition','ASME-B16.5-2020|ASME B16.5 Pipe Flanges and Flanged Fittings|Standard|2020||Check for a later edition',
+  'PROC-UT-001|UT Inspection Procedure (Company)|Procedure|Rev. 02|2022-03-01|','GUIDE-RBI-001|RBI Guideline (Company)|Guideline|Rev. 01|2021-09-01|'].map(function(l,i){
+    var a=l.split('|');return {id:'REF-'+String(i+1).padStart(3,'0'),refNumber:a[0],title:a[1],category:a[2],edition:a[3],issueDate:a[4],status:'Active',fileRef:a[0]+'.pdf',remarks:a[5]};
+  });
+  C.writeRaw(KEY,items);
+}
+function save(){C.writeRaw(KEY,items);}
+function find(id){return items.filter(function(x){return x.id===id;})[0];}
+function problem(v,id){
+  if(!v.refNumber)return 'Ref. Number is required.';
+  if(!v.title)return 'Title is required.';
+  if(items.some(function(x){return x.id!==id&&x.refNumber.toLowerCase()===v.refNumber.toLowerCase()&&String(x.edition||'')===String(v.edition||'');}))return 'This number and edition already exist.';
+  return '';
+}
+function input(c,v){
+  if(c.o)return '<select class="cell-in" data-k="'+c.k+'">'+c.o.map(function(o){return '<option'+(o===v?' selected':'')+'>'+o+'</option>';}).join('')+'</select>';
+  return '<input class="cell-in" data-k="'+c.k+'" type="'+(c.t||'text')+'" value="'+esc(v||'')+'" placeholder="'+esc(c.l)+'">';
+}
+function show(c,v){
+  if(c.k==='status'||c.k==='category')return '<span class="tag '+(c.k==='status'?'s-':'c-')+esc(v)+'">'+esc(v)+'</span>';
+  if(c.k==='fileRef'&&/^https?:\/\//i.test(v||''))return '<a href="'+esc(v)+'" target="_blank" rel="noopener">Open</a> ✎';
+  return v?esc(v):'<span class="nr">—</span>';
+}
+var view=C.shell({active:'references',title:'Reference Register'});
+view.innerHTML='<div class="rr-note">Development mode: records are saved in this browser only. Use Export data to keep a backup.</div><h2>Reference Register</h2><p class="placeholder">Codes, standards, procedures and guidelines only: which document exists, and where it is.</p><div class="rr-bar"><input id="q" type="search" placeholder="Search number or title..."><select id="fc"><option value="">All Categories</option><option>Code</option><option>Standard</option><option>Procedure</option><option>Guideline</option></select><select id="fs"><option value="">All Statuses</option><option>Active</option><option>Superseded</option><option>Draft</option></select><button type="button" data-action="rexp">Export data</button><button type="button" data-action="rimp">Import data</button><input type="file" id="ref-file" accept=".json" hidden></div><p id="msg" class="err"></p><div id="list"></div>';
+function render(){
+  var q=C.$('q').value.trim().toLowerCase(),fc=C.$('fc').value,fs=C.$('fs').value;
+  var rows=items.filter(function(x){return (!fc||x.category===fc)&&(!fs||x.status===fs)&&(x.refNumber+' '+x.title).toLowerCase().indexOf(q)>-1;});
+  C.$('list').innerHTML='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>ID</th>'+COLS.map(function(c){return '<th>'+c.l+'</th>';}).join('')+'<th>Actions</th></tr></thead><tbody><tr id="new"><td>Add New</td>'+COLS.map(function(c){return '<td>'+input(c,draft[c.k]||(c.k==='category'?'Code':c.k==='status'?'Active':''))+'</td>';}).join('')+'<td><button type="button" class="link-btn" data-action="radd">Save</button><div class="err" id="new-err"></div></td></tr>'+
+  rows.map(function(x){return '<tr data-id="'+esc(x.id)+'"><td>'+esc(x.id)+'</td>'+COLS.map(function(c){return '<td class="edit" tabindex="0" dir="auto" data-k="'+c.k+'">'+show(c,x[c.k])+'</td>';}).join('')+'<td><button type="button" class="link-btn" data-action="redit" data-id="'+esc(x.id)+'">Edit</button> <button type="button" class="link-btn" data-action="rdel" data-id="'+esc(x.id)+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div><p class="count">Showing '+rows.length+' of '+items.length+'</p>';
+}
+function edit(td){
+  if(!td||td.querySelector('.cell-in'))return;
+  var id=td.parentNode.dataset.id,x=find(id),i=COLS.map(function(c){return c.k;}).indexOf(td.dataset.k),c=COLS[i],done=false;
+  td.innerHTML=input(c,x[c.k])+'<div class="err"></div>';
+  var el=td.querySelector('.cell-in');el.focus();
+  function finish(move){
+    if(done)return;
+    var v={refNumber:x.refNumber,title:x.title,edition:x.edition};v[c.k]=el.value.trim();
+    var err=problem(v,id);
+    if(err){td.querySelector('.err').textContent=err;return;}
+    done=true;x[c.k]=v[c.k];save();render();
+    if(move&&COLS[i+move])edit(view.querySelector('tr[data-id="'+id+'"] td[data-k="'+COLS[i+move].k+'"]'));
+  }
+  el.onkeydown=function(e){
+    if(e.key==='Enter'){e.preventDefault();finish(0);}
+    else if(e.key==='Tab'){e.preventDefault();finish(e.shiftKey?-1:1);}
+    else if(e.key==='Escape'){done=true;render();}
+  };
+  el.onblur=function(){setTimeout(function(){finish(0);},0);};
+  if(c.o)el.onchange=function(){finish(0);};
+}
+function add(){
+  var v={};[].forEach.call(C.$('new').querySelectorAll('.cell-in'),function(el){v[el.dataset.k]=el.value.trim();});
+  var err=problem(v,'');
+  if(err){C.$('new-err').textContent=err;return;}
+  v.id=C.nextId('REF',items);items.push(v);draft={};save();render();
+}
+/* "3rd Ed.", "Rev. 02", "2023" -> 3, 2, 2023 */
+function ed(x){var m=String(x.edition||'').match(/\d+/);return m?Number(m[0]):0;}
+function merge(list){
+  var n=0;
+  list.forEach(function(r){
+    if(!r||!r.id||!r.refNumber||!r.title)return;
+    var old=find(r.id),same=old&&(old.refNumber===r.refNumber||old.title===r.title);
+    if(same){if(ed(r)>ed(old)){items[items.indexOf(old)]=r;n++;}}
+    else if(!items.some(function(x){return x.refNumber===r.refNumber&&x.edition===r.edition;})){if(old)r.id=C.nextId('REF',items);items.push(r);n++;}
+  });
+  return n;
+}
+C.onAction=function(a,id){
+  if(a==='radd')add();
+  if(a==='redit')edit(view.querySelector('tr[data-id="'+id+'"] td[data-k="refNumber"]'));
+  if(a==='rdel'){var x=find(id);if(window.confirm('Mark '+x.refNumber+' as Superseded? The record is kept.')){x.status='Superseded';save();render();}}
+  if(a==='rexp'){var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({collections:{'caya-references':items}},null,1)],{type:'application/json'}));l.download='caya-references.json';l.click();}
+  if(a==='rimp')C.$('ref-file').click();
+};
+C.onStorage=function(){items=C.readRaw(KEY)||items;render();};
+view.addEventListener('click',function(e){var td=e.target.closest('td.edit');if(td&&!e.target.closest('a,.cell-in'))edit(td);});
+view.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  if(e.target.matches('td.edit')){e.preventDefault();edit(e.target);}
+  else if(e.target.closest('#new')&&e.target.matches('.cell-in')){e.preventDefault();add();}
+});
+view.addEventListener('input',function(e){if(e.target.closest('#new'))draft[e.target.dataset.k]=e.target.value;else if(e.target.id==='q')render();});
+view.addEventListener('change',function(e){
+  if(e.target.closest('#new'))draft[e.target.dataset.k]=e.target.value;
+  if(e.target.id==='fc'||e.target.id==='fs')render();
+  if(e.target.id==='ref-file'&&e.target.files[0]){
+    e.target.files[0].text().then(function(t){var n=merge(C.parseBackup(t).cols[KEY]||[]);save();render();C.$('msg').textContent=n+' records imported or updated.';}).catch(function(err){C.$('msg').textContent=err.message;});
+    e.target.value='';
+  }
+});
+render();
+})();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 var C={};
 window.CayaCore=C;
 
-C.KEYS=['caya-fluids','caya-services','caya-materials','caya-mechanisms','caya-methods','caya-equipment','caya-documents','caya-inspections','caya-screening'];
+C.KEYS=['caya-fluids','caya-services','caya-materials','caya-mechanisms','caya-methods','caya-equipment','caya-documents','caya-inspections','caya-screening','caya-references'];
 C.controllers=[];
 
 /* ---------- small utilities ---------- */
@@ -479,7 +479,7 @@ var NAV=[
   {id:'materials',href:'materials.html?v=10',icon:'◆',label:'Materials'},
   {id:'damage',href:'damage.html?v=10',icon:'△',label:'Damage Mechanisms'},
   {id:'methods',href:'methods.html?v=10',icon:'◎',label:'Inspection Methods'},
-  {id:'references',href:'index.html?v=10#references',icon:'▤',label:'Engineering References'},
+  {id:'references',href:'reference-register.html?v=10',icon:'▤',label:'Engineering References'},
   {group:'INTEGRITY'},
   {id:'inspection',href:'index.html?v=10#inspection',icon:'✓',label:'Inspection'},
   {id:'corrosion',href:'index.html?v=10#corrosion',icon:'◒',label:'Corrosion'},
