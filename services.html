@@ -15,6 +15,12 @@ a.nav-item{text-decoration:none}
 .banner[hidden]{display:none}
 .banner.ok{background:#e8f5ec;color:#17603a}
 .banner.err{background:#fdecef;color:#8a1230}
+.section[hidden]{display:none}
+td.edit{cursor:text;min-width:80px}td.edit:hover{background:#f9eef4}.cell-in{min-width:130px;padding:6px;font:inherit;font-size:12px}.cell-err{color:#b00020;font-size:11px}
+.checks label{display:block;font-size:12px;font-weight:400;margin:2px 0}.modal .checks{max-height:160px;overflow:auto}
+.pop{position:fixed;z-index:30;width:320px;max-height:320px;overflow:auto;background:#fff;color:#161820;border:1px solid #d4d8df;border-radius:8px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.status-badge:not(.inactive){background:#e8f5ec;color:#17603a}.rev{background:#e6effc;color:#1b4f9c;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.modal.open{justify-content:flex-end;padding:0}.modal-card{max-height:100vh;height:100vh;border-radius:0}
 .count{font-size:11px;color:#777d89;margin:8px 2px 0}
 .nr{color:#8a8e99}
 .status-badge.inactive{background:#eceef2;color:#5b6070}
@@ -99,7 +105,9 @@ a.nav-item{text-decoration:none}
 <div class="notice" id="storage-notice">Development mode: records are saved in this browser only. Use Export data to keep a backup or to move the data to another computer.</div>
 <div class="banner" id="page-message" role="status" hidden></div>
 
-<div class="section">
+<div class="page-actions"><button type="button" class="primary-btn" data-tab="fluid">Fluid Database</button><button type="button" class="secondary-btn" data-tab="service">Services</button></div>
+
+<div class="section" id="tab-fluid">
   <div class="equipment-header"><div><h3>Fluid Database</h3><p class="placeholder">Fluid names are user-defined. Every change creates a new revision and the earlier revisions stay in the history.</p></div><button class="primary-btn" type="button" data-action="add-fluid">+ Add Fluid</button></div>
   <div class="equipment-toolbar">
     <input id="fluid-search" class="search-input" type="search" placeholder="Search fluid by ID, name or category..." aria-label="Search fluids">
@@ -110,11 +118,11 @@ a.nav-item{text-decoration:none}
   <p class="count" id="fluid-count"></p>
 </div>
 
-<div class="section">
+<div class="section" id="tab-service" hidden>
   <div class="equipment-header"><div><h3>Services</h3><p class="placeholder">Each service references one fluid from the Fluid Database and holds its typical operating conditions and process indicators.</p></div><button class="primary-btn" type="button" data-action="add-service">+ Add Service</button></div>
   <div class="equipment-toolbar">
     <input id="service-search" class="search-input" type="search" placeholder="Search service by ID, name, fluid or unit..." aria-label="Search services">
-    <select id="service-fluid" class="filter-select" aria-label="Filter services by fluid"></select>
+    <select id="service-unit" class="filter-select" aria-label="Filter services by unit"></select>
     <select id="service-status" class="filter-select" aria-label="Filter services by status"><option value="">All Statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
   </div>
   <div id="service-list"></div>
@@ -137,8 +145,11 @@ a.nav-item{text-decoration:none}
 var KEY_FLUIDS='caya-fluids';
 var KEY_SERVICES='caya-services';
 
-var CATEGORIES=['Water / Aqueous','Hydrocarbon','Gas','Acid','Caustic / Alkaline','Amine','Steam / Condensate','Other'];
-var PHASES=['Liquid','Vapor','Two-phase','Slurry'];
+/* API 571 pick list: add one entry to extend */
+var DAMAGE=['General Corrosion','Localized Corrosion','Pitting','CUI (Corrosion Under Insulation)','H2S Wet Corrosion','CO2 Corrosion','Sour Water Corrosion','Ammonium Bisulfide Corrosion','Ammonium Chloride Corrosion','HCl Corrosion','Naphthenic Acid Corrosion','High-Temperature Sulfur Corrosion','Amine Corrosion','Polythionic Acid SCC','Chloride SCC','Caustic SCC','Amine SCC','Sulfide Stress Cracking (SSC)','Hydrogen-Induced Cracking (HIC)','Hydrogen Stress Cracking (HSC)','HTHA (High-Temperature Hydrogen Attack)','Erosion-Corrosion','Erosion','Cavitation','MIC (Microbiologically Influenced Corrosion)','Under-Deposit Corrosion','Boiler Water Corrosion','Steam Condensate Corrosion','Graphitization','Spheroidization','Temper Embrittlement','Creep','Fatigue','Thermal Fatigue','Mechanical Fatigue','Brittle Fracture','Stress Corrosion Cracking (generic)'];
+var PARAMS=['pH','Chloride','Conductivity','H2S','CO2','TAN','Total Sulfur','NH3','HCl','Temperature','Pressure','Flow Velocity','Bacteria Count','Oxygen','Amine Concentration','Concentration','H2 Loading'];
+var CATEGORIES=['Water / Aqueous','Hydrocarbon','Gas','Chemical','Other'];
+var PHASES=['Liquid','Gas','Two-Phase','Slurry'];
 var YESNO=['Yes','No'];
 var PRESENCE=['Present','None'];
 var STATES=['Continuous','Intermittent','Batch','Standby'];
@@ -147,7 +158,11 @@ var FLUID_SECTIONS=[
   {title:'Identification',fields:[
     {key:'name',label:'Fluid name',type:'text',required:true,maxLength:80,wide:true,hint:'User-defined, for example Water, Ethylene or Wash Oil.'},
     {key:'category',label:'Category',type:'select',options:CATEGORIES},
-    {key:'phase',label:'Normal phase',type:'select',options:PHASES},
+    {key:'phase',label:'Phase',type:'select',options:PHASES},
+    {key:'composition',label:'Composition',type:'text',maxLength:200,wide:true},
+    {key:'cas',label:'CAS number',type:'text',maxLength:30},
+    {key:'damage',label:'Typical damage mechanisms',type:'multi',options:DAMAGE,wide:true},
+    {key:'params',label:'Key parameters',type:'multi',options:PARAMS,wide:true},
     {key:'description',label:'Description',type:'textarea',maxLength:500,wide:true,blank:'—'}
   ]},
   {title:'Hazard',fields:[
@@ -166,11 +181,14 @@ var SERVICE_SECTIONS=[
     {key:'unit',label:'Plant / Unit',type:'text',maxLength:60},
     {key:'state',label:'Service state',type:'select',options:STATES}
   ]},
-  {title:'Typical operating conditions',fields:[
-    {key:'opTemp',label:'Normal operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
-    {key:'maxTemp',label:'Maximum operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
-    {key:'opPressure',label:'Normal operating pressure',unit:'barg',type:'number',min:-1.02,max:2000},
-    {key:'maxPressure',label:'Maximum operating pressure',unit:'barg',type:'number',min:-1.02,max:2000}
+  /* Temperature and pressure are equipment- or line-specific: they are captured in the Equipment/Piping assignment record (FK serviceId), not here. */
+  {title:'Medium and hazard',fields:[
+    {key:'medium',label:'Medium composition',type:'text',maxLength:300,wide:true},
+    {key:'phase',label:'Phase',type:'select',options:PHASES},
+    {key:'toxic',label:'Toxic',type:'select',options:YESNO},
+    {key:'flammable',label:'Flammable',type:'select',options:YESNO},
+    {key:'damage',label:'Damage mechanisms',type:'multi',options:DAMAGE,wide:true},
+    {key:'paramValues',label:'Key parameter values',type:'text',maxLength:300,wide:true}
   ]},
   {title:'Process / environment indicators',note:'Leave a field empty if it is not reported. An empty field is never treated as zero.',fields:[
     {key:'h2s',label:'H₂S',unit:'ppm',type:'number',min:0,max:1000000},
@@ -226,10 +244,13 @@ function showStorageProblem(){
 /* ---------- normalisation ---------- */
 function str(v){if(isBlank(v))return null;var s=String(v).trim();return s===''?null:s;}
 function num(v){if(isBlank(v))return null;var n=Number(v);return isFinite(n)?n:null;}
+function arr(v){return Array.isArray(v)?v.slice():[];}
+var OLD={'Vapor':'Gas','Two-phase':'Two-Phase','Acid':'Chemical','Caustic / Alkaline':'Chemical','Amine':'Chemical','Steam / Condensate':'Water / Aqueous'};
 function normFluid(x){
   var rev=str(x.revision)||'01';
   var r={id:String(x.id),name:String(x.name||'').trim(),status:x.status==='Inactive'?'Inactive':'Active',revision:rev,updated:str(x.updated)};
-  FLUID_FIELDS.forEach(function(f){if(f.key!=='name')r[f.key]=str(x[f.key]);});
+  FLUID_FIELDS.forEach(function(f){if(f.key!=='name')r[f.key]=f.type==='multi'?arr(x[f.key]):str(x[f.key]);});
+  r.category=OLD[r.category]||r.category;r.phase=OLD[r.phase]||r.phase;
   r.history=Array.isArray(x.history)&&x.history.length?x.history:[{revision:rev,date:r.updated,note:'Created',changes:[]}];
   return r;
 }
@@ -238,8 +259,9 @@ function normService(x){
   var r={id:String(x.id),name:String(x.name||'').trim(),status:x.status==='Inactive'?'Inactive':'Active',revision:rev,updated:str(x.updated)};
   SERVICE_FIELDS.forEach(function(f){
     if(f.key==='name')return;
-    r[f.key]=f.type==='number'?num(x[f.key]):str(x[f.key]);
+    r[f.key]=f.type==='number'?num(x[f.key]):f.type==='multi'?arr(x[f.key]):str(x[f.key]);
   });
+  ['opTemp','maxTemp','opPressure','maxPressure'].forEach(function(k){if(!isBlank(x[k]))r[k]=x[k];});
   r.history=Array.isArray(x.history)&&x.history.length?x.history:[{revision:rev,date:r.updated,note:'Created',changes:[]}];
   return r;
 }
@@ -258,6 +280,42 @@ function seedServices(){
   return [{id:'SVC-001',name:'Quench Water',fluidId:w.id,unit:'LDPE',state:'Continuous',opTemp:85,opPressure:3.5,chloride:150,water:'Present',amine:'None',steam:'None',notes:'Sample record matching equipment 42-V-30001. H₂S and CO₂ are not reported.',status:'Active',revision:'01',updated:today()}];
 }
 
+function addSamples(){
+  try{if(localStorage.getItem('caya-sf-samples'))return;}catch(e){}
+  var W='Water / Aqueous',H='Hydrocarbon',G='Gas',C='Chemical',d=today();
+  /* name|category|phase|flammable|toxic|composition|damage|params|CAS */
+  ['Water|'+W+'|Liquid|No|No|H2O|General Corrosion;MIC (Microbiologically Influenced Corrosion);Under-Deposit Corrosion|pH;Chloride;Conductivity;Bacteria Count|7732-18-5',
+  'Ethylene|'+H+'|Gas|Yes|No|C2H4||Temperature;Pressure|74-85-1',
+  'Wash Oil|'+H+'|Liquid|Yes|No|Hydrocarbon mixture (C6-C12)|High-Temperature Sulfur Corrosion;Erosion|Total Sulfur;Temperature;Flow Velocity|',
+  'Sour Gas|'+G+'|Gas|Yes|Yes|H2S + CO2 + CH4 + C2-C4|H2S Wet Corrosion;Sulfide Stress Cracking (SSC);CO2 Corrosion|H2S;CO2;Temperature;pH|',
+  'Crude Oil|'+H+'|Liquid|Yes|No|Crude + Sulfur + Naphthenic Acid|Naphthenic Acid Corrosion;High-Temperature Sulfur Corrosion;Ammonium Chloride Corrosion|TAN;Total Sulfur;Chloride;Temperature|',
+  'Amine Solution|'+C+'|Liquid|No|Yes|MDEA/DEA + H2S + CO2|Amine SCC;Amine Corrosion;H2S Wet Corrosion|Amine Concentration;H2S;CO2;Temperature|',
+  'Steam / Condensate|'+W+'|Gas|No|No|H2O (steam)|Boiler Water Corrosion;Steam Condensate Corrosion;CO2 Corrosion|pH;Oxygen;CO2;Flow Velocity|7732-18-5',
+  'Caustic Solution|'+C+'|Liquid|No|Yes|NaOH + H2O|Caustic SCC;General Corrosion|Concentration;Temperature|1310-73-2',
+  'Hydrogen-Rich Gas|'+G+'|Gas|Yes|No|H2 + light hydrocarbons|HTHA (High-Temperature Hydrogen Attack)|H2S;Temperature;Pressure|'].forEach(function(l){
+    var a=l.split('|'),v={category:a[1],phase:a[2],flammable:a[3],toxic:a[4],composition:a[5],damage:a[6]?a[6].split(';'):[],params:a[7].split(';'),cas:a[8]};
+    addSample('fluids','FLD',a[0],v,d,normFluid);
+  });
+  /* name|fluid|unit|state|medium|phase|toxic|flammable|damage|values */
+  ['Quench Water|Water|LDPE|Continuous|Water 95% + Hydrocarbon 4% + DMDS 1%|Two-Phase|Yes|Yes|H2S Wet Corrosion;CO2 Corrosion;Erosion|pH=6.8; H2S=50ppm; HC=4%',
+  'Cooling Water Supply|Water|Utility|Continuous|Water + Corrosion Inhibitor + Chloride 200ppm|Liquid|No|No|General Corrosion;MIC (Microbiologically Influenced Corrosion);Under-Deposit Corrosion|pH=7.5; Chloride=200ppm',
+  'Sour Gas to Amine Unit|Sour Gas|ARU|Continuous|H2S 15% + CO2 10% + CH4 75%|Gas|Yes|Yes|H2S Wet Corrosion;Sulfide Stress Cracking (SSC);CO2 Corrosion|H2S=15 mol%; CO2=10 mol%',
+  'Crude Feed|Crude Oil|CDU|Continuous|Crude + Sulfur 2.5% + TAN 0.8|Liquid|No|Yes|Naphthenic Acid Corrosion;High-Temperature Sulfur Corrosion|TAN=0.8; S=2.5%; Chloride=30ppm',
+  'Rich Amine|Amine Solution|ARU|Continuous|MDEA 40% + H2S 2% + CO2 1%|Liquid|Yes|No|Amine SCC;Amine Corrosion|Amine=40%; H2S loading=0.35 mol/mol',
+  'HP Steam|Steam / Condensate|Utility|Continuous|Steam 100%|Gas|No|No|Boiler Water Corrosion;Steam Condensate Corrosion|pH=9.0; Oxygen<5ppb',
+  'Caustic Injection|Caustic Solution|CDU|Intermittent|NaOH 10% + H2O 90%|Liquid|Yes|No|Caustic SCC;General Corrosion|NaOH=10%',
+  'Recycle Hydrogen|Hydrogen-Rich Gas|HCU|Continuous|H2 95% + CH4 5%|Gas|Yes|Yes|HTHA (High-Temperature Hydrogen Attack)|H2=95 mol%; H2S=10ppm'].forEach(function(l){
+    var a=l.split('|'),f=state.fluids.filter(function(x){return x.name===a[1];})[0];
+    if(f)addSample('services','SVC',a[0],{fluidId:f.id,unit:a[2],state:a[3],medium:a[4],phase:a[5],toxic:a[6],flammable:a[7],damage:a[8].split(';'),paramValues:a[9]},d,normService);
+  });
+  saveFluids();saveServices();
+  try{localStorage.setItem('caya-sf-samples','1');}catch(e){}
+}
+function addSample(coll,prefix,name,v,d,norm){
+  var list=state[coll],old=list.filter(function(x){return x.name.toLowerCase()===name.toLowerCase();})[0];
+  if(old){if(old.revision==='01')Object.keys(v).forEach(function(k){if(isBlank(old[k])||(Array.isArray(old[k])&&!old[k].length))old[k]=v[k];});return;}
+  v.id=nextId(prefix,list);v.name=name;v.revision='01';v.updated=d;list.push(norm(v));
+}
 function loadAll(){
   var f=readList(KEY_FLUIDS);
   if(!f||!f.length){f=seedFluids();writeList(KEY_FLUIDS,f);}
@@ -273,6 +331,7 @@ function findService(id){return state.services.filter(function(x){return x.id===
 
 /* ---------- display helpers ---------- */
 function text(f,v){
+  if(Array.isArray(v))return v.length?v.join(', '):'Not reported';
   if(isBlank(v))return f.blank!==undefined?f.blank:'Not reported';
   if(f.type==='fluid'){var fl=findFluid(v);return fl?fl.name+' ('+fl.id+')':String(v)+' (not found)';}
   return String(v)+(f.unit?' '+f.unit:'');
@@ -301,55 +360,132 @@ function renderFilters(){
   var cats=CATEGORIES.slice();
   state.fluids.forEach(function(f){if(f.category&&cats.indexOf(f.category)<0)cats.push(f.category);});
   fillSelect($('fluid-category'),'All Categories',cats.map(function(c){return {v:c,t:c};}));
-  fillSelect($('service-fluid'),'All Fluids',state.fluids.map(function(f){return {v:f.id,t:f.name+' ('+f.id+')'};}));
+  var units=[];state.services.forEach(function(x){if(x.unit&&units.indexOf(x.unit)<0)units.push(x.unit);});
+  fillSelect($('service-unit'),'All Units',units.sort().map(function(u){return {v:u,t:u};}));
 }
-function renderFluids(){
-  var q=$('fluid-search').value.trim().toLowerCase();
-  var cat=$('fluid-category').value,st=$('fluid-status').value;
-  var rows=state.fluids.filter(function(x){
-    if(cat&&x.category!==cat)return false;
-    if(st&&x.status!==st)return false;
-    if(!q)return true;
-    return (x.id+' '+x.name+' '+(x.category||'')).toLowerCase().indexOf(q)>=0;
-  });
-  var el=$('fluid-list');
-  if(!rows.length){
-    el.innerHTML='<div class="empty-state">'+(state.fluids.length?'No fluids match the search or filters.':'No fluids yet. Add the first fluid.')+'</div>';
-  }else{
-    var f=function(k){return fieldOf(FLUID_FIELDS,k);};
-    el.innerHTML='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Fluid ID</th><th>Fluid Name</th><th>Category</th><th>Phase</th><th>Flammable</th><th>Toxic</th><th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>'+
-    rows.map(function(x){
-      return '<tr><td>'+esc(x.id)+'</td><td><strong>'+esc(x.name)+'</strong></td><td>'+cell(f('category'),x.category)+'</td><td>'+cell(f('phase'),x.phase)+'</td><td>'+cell(f('flammable'),x.flammable)+'</td><td>'+cell(f('toxic'),x.toxic)+'</td><td>'+badge(x.status)+'</td><td>Rev. '+esc(x.revision)+'</td>'+
-      '<td><div class="row-actions"><button class="link-btn" type="button" data-action="view-fluid" data-id="'+esc(x.id)+'">View</button><button class="link-btn" type="button" data-action="edit-fluid" data-id="'+esc(x.id)+'">Edit</button><button class="link-btn" type="button" data-action="toggle-fluid" data-id="'+esc(x.id)+'">'+(x.status==='Active'?'Deactivate':'Reactivate')+'</button></div></td></tr>';
-    }).join('')+'</tbody></table></div>';
+function checks(f,v){
+  var all=f.options.concat((v||[]).filter(function(o){return f.options.indexOf(o)<0;}));
+  return all.map(function(o){return '<label><input type="checkbox" value="'+esc(o)+'"'+((v||[]).indexOf(o)>=0?' checked':'')+'> '+esc(o)+'</label>';}).join('');
+}
+function ticked(el){return [].map.call(el.querySelectorAll('input:checked'),function(i){return i.value;});}
+var COLS={fluid:['name','category','phase','flammable','toxic','composition','damage','params','cas'],service:['name','fluidId','unit','state','medium','phase','toxic','flammable','damage','paramValues']};
+var draft={fluid:{},service:{}};
+function defs(kind){return kind==='fluid'?FLUID_FIELDS:SERVICE_FIELDS;}
+function inputHtml(f,v){
+  if(f.type==='select'||f.type==='fluid'){
+    var o=f.type==='fluid'?fluidOptions(v):f.options.map(function(x){return {v:x,t:x};});
+    return '<select class="cell-in"><option value="">'+(f.type==='fluid'?'Select a fluid':'Not reported')+'</option>'+o.map(function(x){return '<option value="'+esc(x.v)+'"'+(x.v===v?' selected':'')+'>'+esc(x.t)+'</option>';}).join('')+'</select>';
   }
-  $('fluid-count').textContent='Showing '+rows.length+' of '+state.fluids.length+' fluids';
+  return '<input class="cell-in" type="text" maxlength="'+f.maxLength+'" value="'+esc(v)+'" placeholder="'+esc(f.label)+'">';
 }
-function renderServices(){
-  var q=$('service-search').value.trim().toLowerCase();
-  var fl=$('service-fluid').value,st=$('service-status').value;
-  var rows=state.services.filter(function(x){
-    if(fl&&x.fluidId!==fl)return false;
+function table(kind,rows){
+  var fs=COLS[kind].map(function(k){return fieldOf(defs(kind),k);}),d=draft[kind];
+  var h='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>ID</th>'+fs.map(function(f){return '<th>'+esc(f.label)+(f.required?' *':'')+'</th>';}).join('')+'<th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>';
+  h+='<tr class="new-row" data-kind="'+kind+'"><td>Add New</td>'+fs.map(function(f){
+    return '<td data-k="'+f.key+'">'+(f.type==='multi'?'<button type="button" class="link-btn" data-pop="1">'+((d[f.key]||[]).length?esc(d[f.key].join(', ')):'Select…')+'</button>':inputHtml(f,d[f.key]))+'</td>';
+  }).join('')+'<td></td><td></td><td><button type="button" class="link-btn" data-save="'+kind+'">Save</button><div class="cell-err"></div></td></tr>';
+  h+=rows.map(function(x){
+    var b=function(a,l){return '<button class="link-btn" type="button" data-action="'+a+'-'+kind+'" data-id="'+esc(x.id)+'">'+l+'</button>';};
+    return '<tr data-kind="'+kind+'" data-id="'+esc(x.id)+'"><td>'+esc(x.id)+'</td>'+fs.map(function(f){return '<td class="edit" tabindex="0" data-k="'+f.key+'">'+cell(f,x[f.key])+'</td>';}).join('')+
+    '<td>'+badge(x.status)+'</td><td><span class="rev">Rev. '+esc(x.revision)+'</span></td><td><div class="row-actions">'+b('edit','Edit')+b('view','History')+b('toggle',x.status==='Active'?'Delete':'Reactivate')+'</div></td></tr>';
+  }).join('');
+  return h+'</tbody></table></div>';
+}
+function renderList(kind){
+  var fluid=kind==='fluid',list=fluid?state.fluids:state.services;
+  var q=$(kind+'-search').value.trim().toLowerCase(),st=$(kind+'-status').value,pick=$(fluid?'fluid-category':'service-unit').value;
+  var rows=list.filter(function(x){
+    if(pick&&(fluid?x.category:x.unit)!==pick)return false;
     if(st&&x.status!==st)return false;
-    if(!q)return true;
-    var fluid=findFluid(x.fluidId);
-    return (x.id+' '+x.name+' '+(fluid?fluid.name:'')+' '+(x.unit||'')).toLowerCase().indexOf(q)>=0;
+    var f=fluid?null:findFluid(x.fluidId);
+    return !q||(x.id+' '+x.name+' '+(x.category||'')+' '+(x.unit||'')+' '+(f?f.name:'')).toLowerCase().indexOf(q)>=0;
   });
-  var el=$('service-list');
-  if(!rows.length){
-    el.innerHTML='<div class="empty-state">'+(state.services.length?'No services match the search or filters.':'No services yet. Add a service to link a fluid to its operating conditions.')+'</div>';
-  }else{
-    var f=function(k){return fieldOf(SERVICE_FIELDS,k);};
-    el.innerHTML='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Service ID</th><th>Service Name</th><th>Fluid</th><th>Unit</th><th>State</th><th>Normal Temp.</th><th>Normal Pressure</th><th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>'+
-    rows.map(function(x){
-      var fluid=findFluid(x.fluidId);
-      var fluidCell=fluid?esc(fluid.name)+(fluid.status==='Inactive'?' <span class="nr">(inactive)</span>':''):'<span class="nr">Not found ('+esc(x.fluidId)+')</span>';
-      return '<tr><td>'+esc(x.id)+'</td><td><strong>'+esc(x.name)+'</strong></td><td>'+fluidCell+'</td><td>'+cell(f('unit'),x.unit)+'</td><td>'+cell(f('state'),x.state)+'</td><td>'+cell(f('opTemp'),x.opTemp)+'</td><td>'+cell(f('opPressure'),x.opPressure)+'</td><td>'+badge(x.status)+'</td><td>Rev. '+esc(x.revision)+'</td>'+
-      '<td><div class="row-actions"><button class="link-btn" type="button" data-action="view-service" data-id="'+esc(x.id)+'">View</button><button class="link-btn" type="button" data-action="edit-service" data-id="'+esc(x.id)+'">Edit</button><button class="link-btn" type="button" data-action="toggle-service" data-id="'+esc(x.id)+'">'+(x.status==='Active'?'Deactivate':'Reactivate')+'</button></div></td></tr>';
-    }).join('')+'</tbody></table></div>';
-  }
-  $('service-count').textContent='Showing '+rows.length+' of '+state.services.length+' services';
+  $(kind+'-list').innerHTML=table(kind,rows);
+  $(kind+'-count').textContent='Showing '+rows.length+' of '+list.length;
 }
+function renderFluids(){renderList('fluid');}
+function renderServices(){renderList('service');}
+function problem(kind,id,v){
+  if(!v.name)return 'Name is required.';
+  if((kind==='fluid'?state.fluids:state.services).some(function(x){return x.id!==id&&x.name.toLowerCase()===v.name.toLowerCase();}))return 'This name already exists.';
+  if(kind==='service'&&!v.fluidId)return 'Fluid is required.';
+  return '';
+}
+function commit(kind,id,key,value){
+  var rec=kind==='fluid'?findFluid(id):findService(id),f=fieldOf(defs(kind),key),v={name:rec.name,fluidId:rec.fluidId};
+  v[key]=Array.isArray(value)?value:str(value);
+  var err=problem(kind,id,v);
+  if(err)return err;
+  if(text(f,rec[key])!==text(f,v[key])){
+    var rev=bump(rec.revision);
+    rec.history.unshift({revision:rev,date:new Date().toLocaleString('en-GB'),note:'Inline edit',changes:[{label:f.label,from:text(f,rec[key]),to:text(f,v[key])}]});
+    rec[key]=v[key];rec.revision=rev;rec.updated=today();
+    if(kind==='fluid')saveFluids();else saveServices();
+  }
+  return '';
+}
+function editCell(td){
+  var tr=td.parentNode,kind=tr.dataset.kind,id=tr.dataset.id,key=td.dataset.k,f=fieldOf(defs(kind),key),rec=kind==='fluid'?findFluid(id):findService(id);
+  if(f.type==='multi'){popover(td,f,rec[key],function(v){commit(kind,id,key,v);renderAll();});return;}
+  if(td.querySelector('.cell-in'))return;
+  td.innerHTML=inputHtml(f,rec[key])+'<div class="cell-err"></div>';
+  var el=td.querySelector('.cell-in'),done=false;
+  el.focus();
+  function finish(move){
+    if(done)return;
+    var err=commit(kind,id,key,el.value);
+    if(err){td.querySelector('.cell-err').textContent=err;return;}
+    done=true;renderAll();
+    if(move){var n=COLS[kind][COLS[kind].indexOf(key)+move];if(n)editCell($(kind+'-list').querySelector('tr[data-id="'+id+'"] td[data-k="'+n+'"]'));}
+  }
+  el.onkeydown=function(e){
+    if(e.key==='Enter'){e.preventDefault();finish(0);}
+    else if(e.key==='Tab'){e.preventDefault();finish(e.shiftKey?-1:1);}
+    else if(e.key==='Escape'){done=true;renderAll();}
+  };
+  el.onblur=function(){setTimeout(function(){finish(0);},0);};
+  if(el.tagName==='SELECT')el.onchange=function(){finish(0);};
+}
+var closePop=null;
+function popover(anchor,f,value,done){
+  if(closePop)closePop();
+  var p=document.createElement('div'),r=anchor.getBoundingClientRect();
+  p.className='pop checks';p.innerHTML=checks(f,value)+'<button type="button" class="primary-btn">Done</button>';
+  p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-330))+'px';p.style.top=Math.max(8,Math.min(r.bottom,window.innerHeight-330))+'px';
+  document.body.appendChild(p);
+  function outside(e){if(!p.contains(e.target))close();}
+  function close(){closePop=null;document.removeEventListener('mousedown',outside);var v=ticked(p);p.remove();done(v);}
+  p.querySelector('button').onclick=close;closePop=close;
+  setTimeout(function(){document.addEventListener('mousedown',outside);},0);
+}
+function readDraft(tr){
+  var d=draft[tr.dataset.kind];
+  [].forEach.call(tr.querySelectorAll('.cell-in'),function(el){d[el.parentNode.dataset.k]=el.value;});
+  return d;
+}
+function saveNew(tr){
+  var kind=tr.dataset.kind,d=readDraft(tr),fluid=kind==='fluid',list=fluid?state.fluids:state.services;
+  var v={name:str(d.name),fluidId:str(d.fluidId)},err=problem(kind,'',v);
+  if(err){tr.querySelector('.cell-err').textContent=err;return;}
+  var rec={};Object.keys(d).forEach(function(k){rec[k]=d[k];});
+  rec.name=v.name;rec.id=nextId(fluid?'FLD':'SVC',list);rec.revision='01';rec.updated=today();
+  list.push((fluid?normFluid:normService)(rec));draft[kind]={};
+  if(fluid)saveFluids();else saveServices();
+  renderAll();
+}
+document.addEventListener('click',function(e){
+  var t=e.target,tab=t.closest('[data-tab]'),save=t.closest('[data-save]'),pop=t.closest('[data-pop]'),td=t.closest('td.edit');
+  if(tab){['fluid','service'].forEach(function(k){$('tab-'+k).hidden=k!==tab.dataset.tab;});[].forEach.call(document.querySelectorAll('[data-tab]'),function(b){b.className=b===tab?'primary-btn':'secondary-btn';});}
+  else if(save)saveNew(save.closest('tr'));
+  else if(pop){var c=pop.parentNode,tr=c.parentNode,k=tr.dataset.kind,d=readDraft(tr);popover(c,fieldOf(defs(k),c.dataset.k),d[c.dataset.k],function(v){d[c.dataset.k]=v;renderAll();});}
+  else if(td&&!t.closest('.cell-in'))editCell(td);
+});
+document.addEventListener('keydown',function(e){
+  var t=e.target;
+  if(e.key!=='Enter')return;
+  if(t.matches('td.edit')){e.preventDefault();editCell(t);}
+  else if(t.classList.contains('cell-in')&&t.closest('.new-row')){e.preventDefault();saveNew(t.closest('tr'));}
+});
 function renderAll(){renderFilters();renderFluids();renderServices();}
 
 /* ---------- modal ---------- */
@@ -390,6 +526,7 @@ function fieldHtml(f,value){
   var desc=hintId?' aria-describedby="'+hintId+'"':'';
   var req=f.required?' aria-required="true"':'';
   var input;
+  if(f.type==='multi')return '<div class="field wide"><label>'+label+'</label><div class="checks" id="'+id+'">'+checks(f,value)+'</div></div>';
   if(f.type==='textarea'){
     input='<textarea id="'+id+'" rows="3" maxlength="'+f.maxLength+'"'+desc+'>'+esc(value)+'</textarea>';
   }else if(f.type==='number'){
@@ -427,6 +564,7 @@ function collect(sections){
   var vals={},errs=[];
   flat(sections).forEach(function(f){
     var el=$('f-'+f.key);
+    if(f.type==='multi'){vals[f.key]=ticked(el);return;}
     var raw=el?String(el.value).trim():'';
     if(f.type==='number'){
       if(raw===''){vals[f.key]=null;return;}
@@ -446,7 +584,7 @@ function diff(fields,oldRec,vals){
   fields.forEach(function(f){
     var a=isBlank(oldRec[f.key])?null:oldRec[f.key];
     var b=isBlank(vals[f.key])?null:vals[f.key];
-    if(a!==b)out.push({label:f.label,from:text(f,a),to:text(f,b)});
+    if(text(f,a)!==text(f,b))out.push({label:f.label,from:text(f,a),to:text(f,b)});
   });
   return out;
 }
@@ -581,7 +719,19 @@ function viewService(id){
 
 /* ---------- export / import (shared backup format, see caya-core.js) ---------- */
 function exportData(){CayaCore.exportAll();}
-function importData(file){CayaCore.importFile(file,function(){loadAll();renderAll();});}
+function importData(file){
+  file.text().then(function(t){
+    var cols=CayaCore.parseBackup(t).cols,n=0;
+    [['caya-fluids','fluids',normFluid],['caya-services','services',normService]].forEach(function(m){
+      (cols[m[0]]||[]).forEach(function(x){
+        var list=state[m[1]],i=list.map(function(r){return r.id;}).indexOf(x.id);
+        if(i<0){list.push(m[2](x));n++;}else if(parseInt(x.revision,10)>parseInt(list[i].revision,10)){list[i]=m[2](x);n++;}
+      });
+      list.sort(byId);
+    });
+    saveFluids();saveServices();renderAll();notify(n+' records imported or updated.','ok');
+  }).catch(function(e){notify(e.message,'err');});
+}
 
 /* ---------- events ---------- */
 document.addEventListener('click',function(e){
@@ -620,7 +770,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){
   var id=e.target.id||'';
   if(id==='fluid-category'||id==='fluid-status')renderFluids();
-  else if(id==='service-fluid'||id==='service-status')renderServices();
+  else if(id==='service-unit'||id==='service-status')renderServices();
   else if(id==='import-file'){var file=e.target.files&&e.target.files[0];if(file)importData(file);e.target.value='';}
 });
 document.addEventListener('keydown',function(e){
@@ -640,6 +790,7 @@ window.addEventListener('storage',function(e){
 
 if(!storageOk)showStorageProblem();
 loadAll();
+addSamples();
 renderAll();
 })();
 </script>
