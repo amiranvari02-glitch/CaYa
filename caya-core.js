@@ -474,7 +474,7 @@ var NAV=[
   {id:'dashboard',href:'index.html?v=10',icon:'⌂',label:'Dashboard'},
   {group:'ENGINEERING DATA'},
   {id:'equipment',href:'equipment.html?v=10',icon:'▣',label:'Equipment'},
-  {id:'components',href:'index.html?v=10#components',icon:'◫',label:'Components'},
+  {id:'components',href:'components.html?v=10',icon:'◫',label:'Components'},
   {id:'services',href:'services.html?v=10',icon:'≋',label:'Services &amp; Fluids'},
   {id:'materials',href:'materials.html?v=10',icon:'◆',label:'Materials'},
   {id:'damage',href:'damage.html?v=10',icon:'△',label:'Damage Mechanisms'},

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caya — Component Library</title>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="caya-core.css?v=10">
+<style>
+.cl-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.cl-bar>*{padding:7px 9px}
+.cl-item{border:1px solid #8884;border-radius:8px;padding:10px 12px;margin:8px 0}
+.cl-item summary{cursor:pointer}.cl-calc{border-top:1px solid #8884;margin-top:10px;padding-top:8px}
+.cl-calc code{display:block;overflow-x:auto;padding:6px 0;white-space:nowrap}
+.cl-flag{color:#b45309}.cl-form input{display:block;width:100%;max-width:520px;margin:4px 0;padding:6px}
+</style>
+</head>
+<body>
+<script src="caya-core.js?v=10"></script>
+<script>
+(function(){
+'use strict';
+var C=CayaCore,esc=C.esc,KEY='caya_calc_revisions';
+var SE='Static Equipment',PV='Pressure Vessel',ST='Storage Tank',HX='Heat Exchanger',V='ASME VIII Div.1; ASME VIII Div.2',B='ASME B31.3';
+var MT='Min Required Thickness',IE='Internal Pressure; External Pressure; '+MT;
+/* id|name|category|subcategory|design code|supported calculations */
+function row(id,name,cat,sub,code,calcs){return {id:'CT-'+id,name:name,cat:cat,sub:sub,code:code,calcs:calcs};}
+var T=[
+row('001','Shell',SE,PV,V,IE+'; Remaining Life'),row('002','Elliptical Head (2:1)',SE,PV,V,IE),row('003','Hemispherical Head',SE,PV,V,IE),
+row('004','Torispherical Head (F&D)',SE,PV,V,IE),row('005','Conical Head',SE,PV,V,IE),row('006','Flat Head / Cover',SE,PV,V,MT),
+row('007','Nozzle',SE,PV,V,'Internal Pressure; Nozzle Reinforcement; '+MT),row('008','Manway',SE,PV,V,MT),
+row('009','Shell',SE,ST,'API 620; API 650','Internal Pressure; '+MT+'; Remaining Life'),row('010','Roof (Fixed / Floating)',SE,ST,'API 650',MT),
+row('011','Bottom Plate',SE,ST,'API 650',MT),row('012','Nozzle',SE,ST,'API 650',MT),
+row('020','Shell',SE,HX,V,'Internal Pressure; '+MT),row('021','Tube',SE,HX,'ASME VIII Div.1; TEMA',MT+'; Remaining Life'),row('022','Tube Sheet',SE,HX,'ASME VIII Div.1; TEMA',MT),
+row('013','Pipe','Piping','Pipe',B,IE+'; Remaining Life'),row('014','Elbow','Piping','Fitting',B,MT),row('015','Tee','Piping','Fitting',B,MT+'; Branch Reinforcement'),
+row('016','Reducer','Piping','Fitting',B,MT),row('019','Pipe Cap','Piping','Fitting',B,MT),row('017','Flange','Piping','Flange',B,MT+'; Flange Rating'),row('018','Valve Body','Piping','Valve',B,MT),
+row('023','Pump Casing (Volute / Diffuser)','Rotating Equipment','Pump','API 610; ASME VIII Div.1',MT+'; Internal Pressure'),
+row('024','Pump Cover / Bonnet','Rotating Equipment','Pump','API 610; ASME VIII Div.1',MT),row('025','Pump Nozzle','Rotating Equipment','Pump','API 610; ASME VIII Div.1',MT),
+row('026','Compressor Cylinder','Rotating Equipment','Compressor','API 618',MT+'; Internal Pressure'),row('027','Compressor Cylinder Head','Rotating Equipment','Compressor','API 618',MT),
+row('028','Pulsation Bottle (Suction / Discharge)','Rotating Equipment','Compressor','ASME VIII Div.1; API 618',MT+'; Internal Pressure'),
+row('029','Compressor Nozzle','Rotating Equipment','Compressor','API 618; ASME VIII Div.1',MT)];
+
+/* calc | component | name | code | formula | inputs | outputs */
+var RAW=`001|001|MT - Internal Pressure|ASME VIII Div.1 UG-27|t = (P * R) / (S * E - 0.6 * P)|P; R; S; E
+002|001|MT - Internal Pressure|ASME VIII Div.2 Part 4.3|t = (P * R) / (S * E - 0.5 * P)|P; R; S; E
+003|001|MT - External Pressure|ASME VIII Div.1 UG-28|Chart-based (A/B charts, L/Do, Do/t)|Do; L; t; Material; Temperature
+004|001|Remaining Life|API 579 / FFS|RL = (t_current - t_min) / CorrosionRate|t_current; t_min; CorrosionRate
+005|002|MT - Elliptical Head|ASME VIII Div.1 UG-32|t = (P * D) / (2 * S * E - 0.2 * P)|P; D; S; E
+006|002|MT - Elliptical Head|ASME VIII Div.2 Part 4.3|t = (P * D) / (2 * S * E - 0.2 * P)|P; D; S; E
+007|003|MT - Hemispherical Head|ASME VIII Div.1 UG-32|t = (P * R) / (2 * S * E - 0.2 * P)|P; R; S; E
+008|003|MT - Hemispherical Head|ASME VIII Div.2 Part 4.3|t = (P * R) / (2 * S * E - 0.2 * P)|P; R; S; E
+009|004|MT - Torispherical Head|ASME VIII Div.1 UG-32|t = (0.885 * P * L) / (S * E - 0.1 * P)|P; L; S; E
+010|004|MT - Torispherical Head|ASME VIII Div.2 Part 4.3|t = (0.885 * P * L) / (S * E - 0.1 * P)|P; L; S; E
+011|005|MT - Conical Head|ASME VIII Div.1 UG-32|t = (P * D) / (2 * cos(alpha) * (S * E - 0.6 * P))|P; D; alpha; S; E
+012|005|MT - Conical Head|ASME VIII Div.2 Part 4.3|t = (P * D) / (2 * cos(alpha) * (S * E - 0.5 * P))|P; D; alpha; S; E
+013|006|MT - Flat Head|ASME VIII Div.1 UG-34|t = d * sqrt(C * P / (S * E))|d; C; P; S; E
+014|007|MT - Nozzle Neck|ASME VIII Div.1 UG-45|t = (P * Rn) / (S * E - 0.6 * P)|P; Rn; S; E
+015|007|Nozzle Reinforcement|ASME VIII Div.1 UG-37|A = d * tr * F + 2 * tn * tr * F * (1 - fr1)|d; tr; tn; fr1; F; A1; A2; A3; A5|A_required; A_available
+016|007|Nozzle Reinforcement|ASME VIII Div.2 Part 4.5|A = d * tr * F + 2 * tn * tr * F * (1 - fr1)|d; tr; tn; fr1; F; A1; A2; A3; A5|A_required; A_available
+017|008|MT - Manway|ASME VIII Div.1 UG-45|t = (P * Rn) / (S * E - 0.6 * P)|P; Rn; S; E
+018|009|MT - Tank Shell|API 620|t = (P * D) / (2 * S * E + 0.4 * P)|P; D; S; E
+019|009|MT - Tank Shell|API 650|t = (4.9 * D * (H - 0.3) * G) / (S * E) + CA|D; H; G; S; E; CA
+020|009|Remaining Life|API 653|RL = (t_current - t_min) / CorrosionRate|t_current; t_min; CorrosionRate
+021|010|MT - Roof|API 650|t = (P * D) / (2 * S * E)|P; D; S; E
+022|011|MT - Bottom Plate|API 650|t = (2.2 * D * (H - 0.3) * G) / (S * E) + CA|D; H; G; S; E; CA
+023|012|MT - Tank Nozzle|API 650|t = (P * Rn) / (S * E - 0.6 * P)|P; Rn; S; E
+034|020|MT - Exchanger Shell|ASME VIII Div.1 UG-27|t = (P * R) / (S * E - 0.6 * P)|P; R; S; E
+035|021|MT - Tube|ASME VIII Div.1 / TEMA|t = (P * R) / (S * E - 0.6 * P)|P; R; S; E
+036|021|Remaining Life - Tube|API 579 / FFS|RL = (t_current - t_min) / CorrosionRate|t_current; t_min; CorrosionRate
+037|022|MT - Tube Sheet|ASME VIII Div.1 / TEMA|t = d * sqrt(C * P / (S * E))|d; C; P; S; E
+024|013|MT - Pipe|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+025|013|Remaining Life - Pipe|ASME B31.3 / API 570|RL = (t_current - t_min) / CorrosionRate|t_current; t_min; CorrosionRate
+026|014|MT - Elbow|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y)) * (1 + 4 * R / D)|P; D; S; E; Y; R
+027|015|MT - Tee|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+028|015|Branch Reinforcement|ASME B31.3|A = th * d1|th; d1|A_required
+029|016|MT - Reducer|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+030|017|Flange Rating|ASME B31.3|Rating from ASME B16.5 table|Class; Material; Temperature|P_rating
+031|017|MT - Flange|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+032|018|MT - Valve Body|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+033|019|MT - Pipe Cap|ASME B31.3|t = (P * D) / (2 * (S * E + P * Y))|P; D; S; E; Y
+038|023|MT - Pump Casing|API 610 / ASME VIII Div.1 UG-27|t = (P * R) / (S * E - 0.6 * P) + CA|P; R; S; E; CA
+039|023|Design Pressure - Pump Casing|API 610|P_design >= P_suction + 1.25 * DifferentialHead|P_suction; DifferentialHead|P_design
+040|024|MT - Pump Cover|ASME VIII Div.1 UG-34|t = d * sqrt(C * P / (S * E))|d; C; P; S; E
+041|025|MT - Pump Nozzle|ASME VIII Div.1 UG-45|t = (P * Rn) / (S * E - 0.6 * P)|P; Rn; S; E
+042|026|MT - Compressor Cylinder|API 618|Per API 618 Table 2 MAWP|P; D; Material; Temperature
+043|027|MT - Cylinder Head|API 618|Per API 618 Table 2 MAWP|P; D; Material; Temperature
+044|028|MT - Pulsation Bottle|ASME VIII Div.1 UG-27|t = (P * R) / (S * E - 0.6 * P) + CA|P; R; S; E; CA
+045|028|Pulsation Bottle Volume|API 618|V_s = 7 * PD * (K * T_s / M)^0.25|PD; K; T_s; M; R|V_s; V_d
+046|029|MT - Compressor Nozzle|ASME VIII Div.1 UG-45|t = (P * Rn) / (S * E - 0.6 * P)|P; Rn; S; E`;
+/* open engineering review items on Rev 0 */
+var FLAG={'031':'Verify: flange design follows ASME B16.5 ratings or ASME VIII App. 2, not the pipe equation.','032':'Verify: valve body wall follows ASME B16.34, not the pipe equation.','002':'Verify: Div.2 cylinder uses an exponential form.','006':'Verify against the Div.2 head method.','008':'Verify: Div.2 uses an exponential form.','010':'Verify against the Div.2 head method.','012':'Verify against the Div.2 cone method.','018':'Verify against API 620 membrane-stress method.','019':'Verify: E is not part of the API 650 one-foot equation.','021':'Verify against API 650 roof rules.','022':'Verify against API 650 bottom / annular plate minimums.','024':'Weld factor W is missing.','026':'Do not use: B31.3 304.2.1 uses the factor I in the denominator.','028':'(2 - sin β) factor is missing.','039':'Verify: not an API 610 equation; head and pressure units are mixed.','042':'Verify: API 618 source for this rule.','043':'Verify: API 618 source for this rule.'};
+var CALCS=RAW.split('\n').map(function(l){var a=l.split('|');return {id:'CALC-'+a[0],ct:'CT-'+a[1],name:a[2].replace(/^MT/,MT),code:a[3],formula:a[4],inputs:a[5],outputs:a[6]||(/^Remaining/.test(a[2])?'RL':'t_min'),flag:FLAG[a[0]]||''};});
+
+/* built-in Rev 1: id|code|formula|inputs */
+var R1=`002|ASME VIII Div.2 4.3.3|t = (D / 2) * (exp(P / (S * E)) - 1)|P; D (inside); S; E
+006|ASME VIII Div.2 4.3.7|Procedure of 4.3.7 (evaluated as an equivalent torispherical head, 4.3.6)|P; D; h; S; E
+008|ASME VIII Div.2 4.3.5|t = (D / 2) * (exp(0.5 * P / (S * E)) - 1)|P; D (inside); S; E
+010|ASME VIII Div.2 4.3.6|Step-by-step procedure of 4.3.6 (no single closed-form equation)|P; D; L; r; S; E
+012|ASME VIII Div.2 4.3.4|t = (D / (2 * cos(alpha))) * (exp(P / (S * E)) - 1)|P; D (inside); alpha; S; E
+018|API 620 5.10|t = T / (S * E) + CA, with membrane force T from free-body analysis|T; S; E; CA
+019|API 650 5.6.3 (one-foot method, SI)|td = 4.9 * D * (H - 0.3) * G / Sd + CA ; tt = 4.9 * D * (H - 0.3) / St|D (m); H (m); G; Sd, St (MPa); CA (mm)
+021|API 650 5.10|Per roof type rules of 5.10 (not less than 5 mm + CA)|Roof type; D; slope; loads; CA
+022|API 650 5.4 / 5.5|Bottom plate: t >= 6 mm + CA ; annular plate per the annular plate table|CA; shell course stress
+024|ASME B31.3 304.1.2|t = (P * D) / (2 * (S * E * W + P * Y))|P; D (outside); S; E; W; Y
+026|ASME B31.3 304.2.1|t = (P * D) / (2 * (S * E * W / I + P * Y)) ; intrados I = (4*R1/D - 1) / (4*R1/D - 2) ; extrados I = (4*R1/D + 1) / (4*R1/D + 2)|P; D; S; E; W; Y; R1
+027|ASME B31.3 304.1.2|t = (P * D) / (2 * (S * E * W + P * Y))|P; D; S; E; W; Y
+028|ASME B31.3 304.3.3|A1 = th * d1 * (2 - sin(beta))|th; d1; beta
+029|ASME B31.3 304.1.2|t = (P * D) / (2 * (S * E * W + P * Y))|P; D; S; E; W; Y
+039|API 610 (pressure casing MAWP)|MAWP >= P_suction_max + rho * g * H_shutoff_max|P_suction_max; rho; H_shutoff_max
+042|API 618|Vendor design calculation (no closed-form thickness equation)|MAWP; material; temperature
+043|API 618|Vendor design calculation (no closed-form thickness equation)|MAWP; material; temperature`;
+var BUILT={};R1.split('\n').forEach(function(l){var a=l.split('|');BUILT['CALC-'+a[0]]=[{code:a[1],formula:a[2],inputs:a[3],reason:'Engineering review correction',date:'2026-12-14'}];});
+function hist(id){return (BUILT[id]||[]).concat(revs[id]||[]);}
+
+var revs={};
+try{revs=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(revs));}catch(e){alert('Browser storage is blocked. Export revisions before leaving.');}}
+
+var view=C.shell({active:'components',title:'Component Library'});
+view.innerHTML='<h2>Typical Component Library</h2><p class="placeholder">29 component types and 46 calculation templates. Reference only: no values are calculated. A new revision keeps all earlier ones.</p>'+
+'<div class="cl-bar"><select id="cat"><option value="">All categories</option><option>Static Equipment</option><option>Piping</option><option>Rotating Equipment</option></select><input id="q" placeholder="Search component, code, ID..."><button type="button" data-action="rexp">Export revisions</button><label>Import revisions <input type="file" id="imp" accept=".json"></label></div><div id="list"></div>';
+
+function calcHtml(c){
+  var h=hist(c.id),cur=h.length?h[h.length-1]:{formula:c.formula,code:c.code},inp=h.reduce(function(v,r){return r.inputs||v;},c.inputs);
+  return '<div class="cl-calc"><strong>'+c.id+' · '+esc(c.name)+'</strong> — Rev '+h.length+'<div class="muted">'+esc(cur.code)+' | Inputs: '+esc(inp)+' | Output: '+esc(c.outputs)+'</div><code>'+esc(cur.formula)+'</code>'+
+  (!h.length&&c.flag?'<div class="cl-flag">⚠ '+esc(c.flag)+'</div>':'')+
+  (h.length?'<details><summary>Revision history</summary><div>Rev 0: '+esc(c.formula)+' ('+esc(c.code)+')</div>'+h.map(function(r,i){return '<div>Rev '+(i+1)+' · '+esc(r.date)+' · '+esc(r.reason)+': '+esc(r.formula)+' ('+esc(r.code)+')</div>';}).join('')+'</details>':'')+
+  '<button type="button" class="link-btn" data-action="rnew" data-id="'+c.id+'">New revision</button><div id="f-'+c.id+'"></div></div>';
+}
+function render(open){
+  var cat=C.$('cat').value,q=C.$('q').value.toLowerCase();
+  C.$('list').innerHTML=T.filter(function(t){return (!cat||t.cat===cat)&&[t.id,t.name,t.sub,t.code].join(' ').toLowerCase().indexOf(q)>-1;}).map(function(t){
+    return '<details class="cl-item" id="'+t.id+'"'+(t.id===open?' open':'')+'><summary><strong>'+t.id+' · '+esc(t.name)+'</strong> <span class="muted">'+t.cat+' › '+t.sub+'</span></summary><p class="muted">Design code: '+esc(t.code)+'<br>Supported: '+esc(t.calcs)+'</p>'+CALCS.filter(function(c){return c.ct===t.id;}).map(calcHtml).join('')+'</details>';
+  }).join('')||'<div class="empty-state">No matching component.</div>';
+}
+C.onAction=function(a,id){
+  var c=CALCS.filter(function(x){return x.id===id;})[0];
+  if(a==='rnew'){
+    var h=hist(id),cur=h[h.length-1]||c;
+    C.$('f-'+id).innerHTML='<div class="cl-form"><input id="nf" value="'+esc(cur.formula)+'" placeholder="Formula"><input id="nc" value="'+esc(cur.code)+'" placeholder="Code and edition"><input id="nr" placeholder="Reason for change (required)"><button type="button" data-action="rsave" data-id="'+id+'">Save revision</button></div>';
+  }
+  if(a==='rsave'){
+    var r={formula:C.$('nf').value.trim(),code:C.$('nc').value.trim(),reason:C.$('nr').value.trim(),date:new Date().toISOString().slice(0,10)};
+    if(!r.formula||!r.code||!r.reason){C.$('nr').placeholder='All three fields are required';return;}
+    (revs[id]=revs[id]||[]).push(r);save();render(c.ct);
+  }
+  if(a==='rexp'){
+    var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(revs,null,1)],{type:'application/json'}));l.download='caya-calc-revisions.json';l.click();
+  }
+};
+C.$('cat').onchange=function(){render();};
+C.$('q').oninput=function(){render();};
+C.$('imp').onchange=function(){
+  var f=this.files[0];if(!f)return;
+  f.text().then(function(s){
+    var d=JSON.parse(s);
+    Object.keys(d).forEach(function(k){if(Array.isArray(d[k])&&d[k].length>(revs[k]||[]).length)revs[k]=d[k];});
+    save();render();
+  }).catch(function(){alert('This file is not a valid revision export.');});
+};
+render();
+})();
+</script>
+</body>
+</html>
