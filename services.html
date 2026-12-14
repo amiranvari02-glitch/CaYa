@@ -95,17 +95,17 @@ td.edit{cursor:text;min-width:80px}td.edit:hover{background:#f9eef4}.cell-in{min
 </nav>
 </aside>
 <main class="main-content">
-<header class="topbar"><div><span class="eyebrow">ASSET INTEGRITY MANAGEMENT</span><h1>Services &amp; Fluids</h1></div><div class="topbar-actions"><span class="environment">DEVELOPMENT</span><span class="topbar-status"><span class="status-dot"></span>Caya MVP</span></div></header>
+<header class="topbar"><div><span class="eyebrow">ASSET INTEGRITY MANAGEMENT</span><h1>Fluids &amp; Streams</h1></div><div class="topbar-actions"><span class="environment">DEVELOPMENT</span><span class="topbar-status"><span class="status-dot"></span>Caya MVP</span></div></header>
 <section class="content services-content">
 <div class="page-panel">
 <div class="equipment-header">
-  <div><h2>Services &amp; Fluids</h2><p class="placeholder">Controlled engineering master data. A fluid is the substance; a service is where and how that fluid is handled. Equipment will reference a service.</p></div>
+  <div><h2>Fluids &amp; Streams</h2><p class="placeholder">Controlled engineering master data. A fluid is the substance; a service is where and how that fluid is handled. Equipment will reference a service.</p></div>
   <div class="page-actions"><button class="secondary-btn" type="button" data-action="export">Export data</button><button class="secondary-btn" type="button" data-action="import">Import data</button><input type="file" id="import-file" accept="application/json,.json" hidden></div>
 </div>
 <div class="notice" id="storage-notice">Development mode: records are saved in this browser only. Use Export data to keep a backup or to move the data to another computer.</div>
 <div class="banner" id="page-message" role="status" hidden></div>
 
-<div class="page-actions"><button type="button" class="primary-btn" data-tab="fluid">Fluid Database</button><button type="button" class="secondary-btn" data-tab="service">Services</button></div>
+<div class="page-actions"><button type="button" class="primary-btn" data-tab="fluid">Fluid</button><button type="button" class="secondary-btn" data-tab="service">Stream</button></div>
 
 <div class="section" id="tab-fluid">
   <div class="equipment-header"><div><h3>Fluid Database</h3><p class="placeholder">Fluid names are user-defined. Every change creates a new revision and the earlier revisions stay in the history.</p></div><button class="primary-btn" type="button" data-action="add-fluid">+ Add Fluid</button></div>
@@ -119,9 +119,9 @@ td.edit{cursor:text;min-width:80px}td.edit:hover{background:#f9eef4}.cell-in{min
 </div>
 
 <div class="section" id="tab-service" hidden>
-  <div class="equipment-header"><div><h3>Services</h3><p class="placeholder">Each service references one fluid from the Fluid Database and holds its typical operating conditions and process indicators.</p></div><button class="primary-btn" type="button" data-action="add-service">+ Add Service</button></div>
+  <div class="equipment-header"><div><h3>Stream</h3><p class="placeholder">Each stream is a mixture of one or more fluids and holds its actual composition, phase and hazards. Temperature and pressure are entered on the equipment.</p></div><button class="primary-btn" type="button" data-action="add-service">+ Add Stream</button></div>
   <div class="equipment-toolbar">
-    <input id="service-search" class="search-input" type="search" placeholder="Search service by ID, name, fluid or unit..." aria-label="Search services">
+    <input id="service-search" class="search-input" type="search" placeholder="Search stream by ID, name, fluid or unit..." aria-label="Search services">
     <select id="service-unit" class="filter-select" aria-label="Filter services by unit"></select>
     <select id="service-status" class="filter-select" aria-label="Filter services by status"><option value="">All Statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
   </div>
@@ -176,8 +176,8 @@ var FLUID_SECTIONS=[
 
 var SERVICE_SECTIONS=[
   {title:'Identification',fields:[
-    {key:'name',label:'Service name',type:'text',required:true,maxLength:80,hint:'For example Quench Water.'},
-    {key:'fluidId',label:'Fluid',type:'fluid',required:true},
+    {key:'name',label:'Stream name',type:'text',required:true,maxLength:80,hint:'For example Quench Water.'},
+    {key:'parts',label:'Fluids (%)',type:'parts',required:true,wide:true},
     {key:'unit',label:'Plant / Unit',type:'text',maxLength:60},
     {key:'state',label:'Service state',type:'select',options:STATES}
   ]},
@@ -262,6 +262,8 @@ function normService(x){
     r[f.key]=f.type==='number'?num(x[f.key]):f.type==='multi'?arr(x[f.key]):str(x[f.key]);
   });
   ['opTemp','maxTemp','opPressure','maxPressure'].forEach(function(k){if(!isBlank(x[k]))r[k]=x[k];});
+  r.parts=Array.isArray(x.parts)&&x.parts.length?x.parts:(x.fluidId?[{id:x.fluidId,pct:null}]:[]);
+  r.fluidId=primary(r.parts);
   r.history=Array.isArray(x.history)&&x.history.length?x.history:[{revision:rev,date:r.updated,note:'Created',changes:[]}];
   return r;
 }
@@ -338,6 +340,48 @@ function fixCrackedGas(){
     });
   });
 }
+/* use the stream names and media of the plant stream table; IDs stay, so equipment links hold */
+function useStreamTable(){
+  [['Cooling Water Supply','CW Supply','آب + 200 ppm کلرید + بازدارنده'],['Quench Water','Quench Water (برج شستشو)','آب 95% + هیدروکربن 4% + DMDS 1%'],['Sour Water','Sour Water','آب + H₂S 2% + NH₃ 1% + HCl 50ppm'],['Sour Gas to Amine Unit','Sour Gas','H₂S 15% + CO₂ 10% + CH₄ 75%'],['Recycle Hydrogen','Recycle H₂','H₂ 95% + CH₄ 5%'],['Crude Feed','Crude Oil','نفت خام + گوگرد 2.5% + TAN 0.8'],['Reformate','Reformate','بنزن 40% + تولوئن 30% + زایلن 25% + H₂ 5%'],['Cracked Gas','Cracked Gas','C₂H₄ 30% + C₃H₆ 15% + H₂ 20% + CH₄ 35%']].forEach(function(m){
+    var r=state.services.filter(function(x){return x.name===m[0];})[0];
+    if(!r||r.history.some(function(h){return h.note==='Stream table';}))return;
+    var ch=[];
+    [['name',m[1],'Stream name'],['medium',m[2],'Medium composition']].forEach(function(c){
+      if(r[c[0]]!==c[1]){ch.push({label:c[2],from:r[c[0]]||'Not reported',to:c[1]});r[c[0]]=c[1];}
+    });
+    if(!ch.length)return;
+    r.revision=bump(r.revision);r.updated=today();r.history.unshift({revision:r.revision,date:r.updated,note:'Stream table',changes:ch});
+  });
+  saveServices();
+}
+/* Fluid = nature of a substance; Stream = mixture of fluids with percentages */
+function splitFluids(){
+  try{if(localStorage.getItem('caya-sf-parts'))return;}catch(e){}
+  var d=today();
+  /* name|category|phase|flammable|toxic */
+  ['Water|Water / Aqueous|Liquid|No|No','Hydrocarbon|Hydrocarbon||Yes|','DMDS|Chemical|Liquid|Yes|Yes','H2S|Chemical|Gas|Yes|Yes','CO2|Gas|Gas|No|No','NH3|Chemical|Gas|Yes|Yes','HCl|Chemical||No|Yes','Hydrogen|Gas|Gas|Yes|No','Methane|Hydrocarbon|Gas|Yes|No','Ethylene|Hydrocarbon|Gas|Yes|No','Propylene|Hydrocarbon|Gas|Yes|No','Benzene|Hydrocarbon|Liquid|Yes|Yes','Toluene|Hydrocarbon|Liquid|Yes|Yes','Xylene|Hydrocarbon|Liquid|Yes|Yes','Crude Oil|Hydrocarbon|Liquid|Yes|No','MDEA|Chemical|Liquid|No|','Sodium Hydroxide (NaOH)|Chemical|Liquid|No|Yes'].forEach(function(l){
+    var a=l.split('|');
+    addSample('fluids','FLD',a[0],{category:a[1],phase:a[2],flammable:a[3],toxic:a[4],damage:[],params:[]},d,normFluid);
+  });
+  function fid(n){var f=state.fluids.filter(function(x){return x.name===n;})[0];return f?f.id:null;}
+  var MIX={'CW Supply':'Water:','Quench Water (برج شستشو)':'Water:95,Hydrocarbon:4,DMDS:1','Sour Water':'Water:,H2S:2,NH3:1,HCl:0.005','Sour Gas':'H2S:15,CO2:10,Methane:75','Recycle H₂':'Hydrogen:95,Methane:5','Crude Oil':'Crude Oil:','Reformate':'Benzene:40,Toluene:30,Xylene:25,Hydrogen:5','Cracked Gas':'Ethylene:30,Propylene:15,Hydrogen:20,Methane:35','Rich Amine':'Water:57,MDEA:40,H2S:2,CO2:1','HP Steam':'Water:100','Caustic Injection':'Water:90,Sodium Hydroxide (NaOH):10'};
+  state.services.forEach(function(r){
+    if(!MIX[r.name])return;
+    var p=MIX[r.name].split(',').map(function(x){var a=x.split(':');return {id:fid(a[0]),pct:a[1]===''?null:Number(a[1])};});
+    var f=fieldOf(SERVICE_FIELDS,'parts'),from=text(f,r.parts);
+    r.parts=p;r.fluidId=primary(p);r.revision=bump(r.revision);r.updated=d;
+    r.history.unshift({revision:r.revision,date:d,note:'Stream composed of fluids',changes:[{label:f.label,from:from,to:text(f,p)}]});
+  });
+  /* mixtures are streams, not fluids */
+  state.fluids.forEach(function(r){
+    if(r.status!=='Active'||['Sour Gas','Reformate','Cracked Gas','Hydrogen-Rich Gas','Amine Solution','Caustic Solution','Steam / Condensate'].indexOf(r.name)<0)return;
+    if(state.services.some(function(s){return uses(s,r.id);}))return;
+    r.status='Inactive';r.revision=bump(r.revision);r.updated=d;
+    r.history.unshift({revision:r.revision,date:d,note:'Mixture: defined as a stream',changes:[{label:'Status',from:'Active',to:'Inactive'}]});
+  });
+  state.fluids.sort(byId);saveFluids();saveServices();
+  try{localStorage.setItem('caya-sf-parts','1');}catch(e){}
+}
 function addSample(coll,prefix,name,v,d,norm){
   var list=state[coll],old=list.filter(function(x){return x.name.toLowerCase()===name.toLowerCase();})[0];
   if(old){if(old.revision==='01')Object.keys(v).forEach(function(k){if(isBlank(old[k])||(Array.isArray(old[k])&&!old[k].length))old[k]=v[k];});return;}
@@ -357,7 +401,15 @@ function findFluid(id){return state.fluids.filter(function(x){return x.id===id;}
 function findService(id){return state.services.filter(function(x){return x.id===id;})[0]||null;}
 
 /* ---------- display helpers ---------- */
+function primary(p){var b=(p||[]).slice().sort(function(a,b){return (b.pct||0)-(a.pct||0);})[0];return b?b.id:null;}
+function uses(s,id){return s.fluidId===id||(s.parts||[]).some(function(p){return p.id===id;});}
+function partsProblem(p){
+  if(!p||!p.length)return 'Select at least one fluid.';
+  if(p.reduce(function(t,x){return t+(x.pct||0);},0)>100.001)return 'Fluid percentages add up to more than 100.';
+  return '';
+}
 function text(f,v){
+  if(f.type==='parts')return v&&v.length?v.map(function(p){var fl=findFluid(p.id);return (fl?fl.name:p.id)+(p.pct===null?'':' '+p.pct+'%');}).join(' + '):'Not reported';
   if(Array.isArray(v))return v.length?v.join(', '):'Not reported';
   if(isBlank(v))return f.blank!==undefined?f.blank:'Not reported';
   if(f.type==='fluid'){var fl=findFluid(v);return fl?fl.name+' ('+fl.id+')':String(v)+' (not found)';}
@@ -391,11 +443,18 @@ function renderFilters(){
   fillSelect($('service-unit'),'All Units',units.sort().map(function(u){return {v:u,t:u};}));
 }
 function checks(f,v){
+  if(f.type==='parts')return state.fluids.filter(function(x){return x.status==='Active'||(v||[]).some(function(p){return p.id===x.id;});}).map(function(x){
+    var p=(v||[]).filter(function(p){return p.id===x.id;})[0];
+    return '<label><input type="checkbox" value="'+esc(x.id)+'"'+(p?' checked':'')+'> '+esc(x.name)+' <input type="number" min="0" max="100" step="any" placeholder="%" style="width:70px" value="'+(p&&p.pct!==null?p.pct:'')+'"></label>';
+  }).join('');
   var all=f.options.concat((v||[]).filter(function(o){return f.options.indexOf(o)<0;}));
   return all.map(function(o){return '<label><input type="checkbox" value="'+esc(o)+'"'+((v||[]).indexOf(o)>=0?' checked':'')+'> '+esc(o)+'</label>';}).join('');
 }
-function ticked(el){return [].map.call(el.querySelectorAll('input:checked'),function(i){return i.value;});}
-var COLS={fluid:['name','category','phase','flammable','toxic','composition','damage','params','cas'],service:['name','fluidId','unit','state','medium','phase','toxic','flammable','damage','paramValues']};
+function ticked(el){return [].map.call(el.querySelectorAll('input[type=checkbox]:checked'),function(i){
+  var n=i.parentNode.querySelector('input[type=number]');
+  return n?{id:i.value,pct:n.value===''?null:Number(n.value)}:i.value;
+});}
+var COLS={fluid:['name','category','phase','flammable','toxic','composition','damage','params','cas'],service:['name','parts','unit','state','medium','phase','toxic','flammable','damage','paramValues']};
 var draft={fluid:{},service:{}};
 function defs(kind){return kind==='fluid'?FLUID_FIELDS:SERVICE_FIELDS;}
 function inputHtml(f,v){
@@ -409,11 +468,11 @@ function table(kind,rows){
   var fs=COLS[kind].map(function(k){return fieldOf(defs(kind),k);}),d=draft[kind];
   var h='<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>ID</th>'+fs.map(function(f){return '<th>'+esc(f.label)+(f.required?' *':'')+'</th>';}).join('')+'<th>Status</th><th>Revision</th><th>Actions</th></tr></thead><tbody>';
   h+='<tr class="new-row" data-kind="'+kind+'"><td>Add New</td>'+fs.map(function(f){
-    return '<td data-k="'+f.key+'">'+(f.type==='multi'?'<button type="button" class="link-btn" data-pop="1">'+((d[f.key]||[]).length?esc(d[f.key].join(', ')):'Select…')+'</button>':inputHtml(f,d[f.key]))+'</td>';
+    return '<td data-k="'+f.key+'">'+(f.type==='multi'||f.type==='parts'?'<button type="button" class="link-btn" data-pop="1">'+((d[f.key]||[]).length?esc(text(f,d[f.key])):'Select…')+'</button>':inputHtml(f,d[f.key]))+'</td>';
   }).join('')+'<td></td><td></td><td><button type="button" class="link-btn" data-save="'+kind+'">Save</button><div class="cell-err"></div></td></tr>';
   h+=rows.map(function(x){
     var b=function(a,l){return '<button class="link-btn" type="button" data-action="'+a+'-'+kind+'" data-id="'+esc(x.id)+'">'+l+'</button>';};
-    return '<tr data-kind="'+kind+'" data-id="'+esc(x.id)+'"><td>'+esc(x.id)+'</td>'+fs.map(function(f){return '<td class="edit" tabindex="0" data-k="'+f.key+'">'+cell(f,x[f.key])+'</td>';}).join('')+
+    return '<tr data-kind="'+kind+'" data-id="'+esc(x.id)+'"><td>'+esc(x.id)+'</td>'+fs.map(function(f){return '<td class="edit" tabindex="0" dir="auto" data-k="'+f.key+'">'+cell(f,x[f.key])+'</td>';}).join('')+
     '<td>'+badge(x.status)+'</td><td><span class="rev">Rev. '+esc(x.revision)+'</span></td><td><div class="row-actions">'+b('edit','Edit')+b('view','History')+b('toggle',x.status==='Active'?'Delete':'Reactivate')+'</div></td></tr>';
   }).join('');
   return h+'</tbody></table></div>';
@@ -435,25 +494,25 @@ function renderServices(){renderList('service');}
 function problem(kind,id,v){
   if(!v.name)return 'Name is required.';
   if((kind==='fluid'?state.fluids:state.services).some(function(x){return x.id!==id&&x.name.toLowerCase()===v.name.toLowerCase();}))return 'This name already exists.';
-  if(kind==='service'&&!v.fluidId)return 'Fluid is required.';
+  if(kind==='service'&&v.parts!==undefined)return partsProblem(v.parts);
   return '';
 }
 function commit(kind,id,key,value){
-  var rec=kind==='fluid'?findFluid(id):findService(id),f=fieldOf(defs(kind),key),v={name:rec.name,fluidId:rec.fluidId};
+  var rec=kind==='fluid'?findFluid(id):findService(id),f=fieldOf(defs(kind),key),v={name:rec.name};
   v[key]=Array.isArray(value)?value:str(value);
   var err=problem(kind,id,v);
   if(err)return err;
   if(text(f,rec[key])!==text(f,v[key])){
     var rev=bump(rec.revision);
     rec.history.unshift({revision:rev,date:new Date().toLocaleString('en-GB'),note:'Inline edit',changes:[{label:f.label,from:text(f,rec[key]),to:text(f,v[key])}]});
-    rec[key]=v[key];rec.revision=rev;rec.updated=today();
+    rec[key]=v[key];if(key==='parts')rec.fluidId=primary(v.parts);rec.revision=rev;rec.updated=today();
     if(kind==='fluid')saveFluids();else saveServices();
   }
   return '';
 }
 function editCell(td){
   var tr=td.parentNode,kind=tr.dataset.kind,id=tr.dataset.id,key=td.dataset.k,f=fieldOf(defs(kind),key),rec=kind==='fluid'?findFluid(id):findService(id);
-  if(f.type==='multi'){popover(td,f,rec[key],function(v){commit(kind,id,key,v);renderAll();});return;}
+  if(f.type==='multi'||f.type==='parts'){popover(td,f,rec[key],function(v){commit(kind,id,key,v);renderAll();});return;}
   if(td.querySelector('.cell-in'))return;
   td.innerHTML=inputHtml(f,rec[key])+'<div class="cell-err"></div>';
   var el=td.querySelector('.cell-in'),done=false;
@@ -492,7 +551,7 @@ function readDraft(tr){
 }
 function saveNew(tr){
   var kind=tr.dataset.kind,d=readDraft(tr),fluid=kind==='fluid',list=fluid?state.fluids:state.services;
-  var v={name:str(d.name),fluidId:str(d.fluidId)},err=problem(kind,'',v);
+  var v={name:str(d.name),parts:d.parts||[]},err=problem(kind,'',v);
   if(err){tr.querySelector('.cell-err').textContent=err;return;}
   var rec={};Object.keys(d).forEach(function(k){rec[k]=d[k];});
   rec.name=v.name;rec.id=nextId(fluid?'FLD':'SVC',list);rec.revision='01';rec.updated=today();
@@ -553,7 +612,7 @@ function fieldHtml(f,value){
   var desc=hintId?' aria-describedby="'+hintId+'"':'';
   var req=f.required?' aria-required="true"':'';
   var input;
-  if(f.type==='multi')return '<div class="field wide"><label>'+label+'</label><div class="checks" id="'+id+'">'+checks(f,value)+'</div></div>';
+  if(f.type==='multi'||f.type==='parts')return '<div class="field wide"><label>'+label+'</label><div class="checks" id="'+id+'">'+checks(f,value)+'</div></div>';
   if(f.type==='textarea'){
     input='<textarea id="'+id+'" rows="3" maxlength="'+f.maxLength+'"'+desc+'>'+esc(value)+'</textarea>';
   }else if(f.type==='number'){
@@ -591,7 +650,7 @@ function collect(sections){
   var vals={},errs=[];
   flat(sections).forEach(function(f){
     var el=$('f-'+f.key);
-    if(f.type==='multi'){vals[f.key]=ticked(el);return;}
+    if(f.type==='multi'||f.type==='parts'){vals[f.key]=ticked(el);return;}
     var raw=el?String(el.value).trim():'';
     if(f.type==='number'){
       if(raw===''){vals[f.key]=null;return;}
@@ -646,6 +705,7 @@ function submitFluid(form){
 function submitService(form){
   var mode=form.dataset.mode,id=form.dataset.id;
   var c=collect(SERVICE_SECTIONS),v=c.vals,errs=c.errs.slice();
+  v.fluidId=primary(v.parts);if(partsProblem(v.parts))errs.push(partsProblem(v.parts));
   if(v.name&&state.services.some(function(x){return x.id!==id&&x.name.toLowerCase()===v.name.toLowerCase();}))errs.push('A service with this name already exists.');
   if(v.opTemp!==null&&v.maxTemp!==null&&v.maxTemp<v.opTemp)errs.push('Maximum operating temperature cannot be lower than the normal operating temperature.');
   if(v.opPressure!==null&&v.maxPressure!==null&&v.maxPressure<v.opPressure)errs.push('Maximum operating pressure cannot be lower than the normal operating pressure.');
@@ -687,7 +747,7 @@ function toggleModal(target,id){
   var noun=target==='fluid'?'fluid':'service';
   var warn='';
   if(target==='fluid'&&deactivating){
-    var used=state.services.filter(function(s){return s.fluidId===id&&s.status==='Active';});
+    var used=state.services.filter(function(s){return uses(s,id)&&s.status==='Active';});
     if(used.length)warn='<div class="notice warn">'+used.length+' active service'+(used.length>1?'s use':' uses')+' this fluid: '+esc(used.map(function(s){return s.name;}).join(', '))+'. They keep the reference, but new services cannot select an inactive fluid.</div>';
   }
   if(target==='service'&&!deactivating){
@@ -731,7 +791,7 @@ function historyHtml(h){
 }
 function viewFluid(id){
   var x=findFluid(id);if(!x)return;
-  var used=state.services.filter(function(s){return s.fluidId===id;});
+  var used=state.services.filter(function(s){return uses(s,id);});
   var usedHtml=used.length?'<ul class="plain-list">'+used.map(function(s){return '<li>'+esc(s.id)+' — '+esc(s.name)+(s.status==='Inactive'?' (inactive)':'')+'</li>';}).join('')+'</ul>':'<p class="nr">No services use this fluid.</p>';
   openModal('<h2 id="modal-title">'+esc(x.name)+'</h2><div class="meta"><span>'+esc(x.id)+'</span><span>Rev. '+esc(x.revision)+'</span><span>'+esc(x.status)+'</span><span>Updated '+esc(x.updated||'—')+'</span></div>'+
     kvHtml(FLUID_SECTIONS,x)+'<h4>Used by services</h4>'+usedHtml+historyHtml(x.history)+
@@ -820,6 +880,8 @@ loadAll();
 addSamples();
 addStreams();
 fixCrackedGas();
+useStreamTable();
+splitFluids();
 renderAll();
 })();
 </script>

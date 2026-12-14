@@ -121,7 +121,7 @@ function serviceInfo(id){
   var s=M.serviceList().filter(function(x){return x.id===id;})[0];
   if(!s)return '<p class="nr">Select a service to see its fluid data.</p>';
   var f=(C.readRaw('caya-fluids')||[]).filter(function(x){return x.id===s.fluidId;})[0]||{};
-  return '<dl class="pairs">'+[['Fluid',f.name],['Medium',s.medium],['Phase',s.phase],['Toxic',s.toxic],['Flammable',s.flammable],['Damage mechanisms',(s.damage||[]).join(', ')],['Key values',s.paramValues]].map(function(p){
+  return '<dl class="pairs">'+[['Fluids',(s.parts||[]).map(function(p){var x=(C.readRaw('caya-fluids')||[]).filter(function(y){return y.id===p.id;})[0];return (x?x.name:p.id)+(p.pct===null?'':' '+p.pct+'%');}).join(' + ')||f.name],['Medium',s.medium],['Phase',s.phase],['Toxic',s.toxic],['Flammable',s.flammable],['Damage mechanisms',(s.damage||[]).join(', ')],['Key values',s.paramValues]].map(function(p){
     return '<dt>'+p[0]+'</dt><dd>'+(p[1]?esc(p[1]):'<span class="nr">Not reported</span>')+'</dd>';}).join('')+'</dl>';
 }
 document.addEventListener('change',function(e){
