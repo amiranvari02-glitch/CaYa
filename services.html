@@ -311,6 +311,33 @@ function addSamples(){
   saveFluids();saveServices();
   try{localStorage.setItem('caya-sf-samples','1');}catch(e){}
 }
+/* plant streams, added once; no equipment, temperature or pressure here */
+function addStreams(){
+  try{if(localStorage.getItem('caya-sf-streams'))return;}catch(e){}
+  var d=today();
+  addSample('fluids','FLD','Reformate',{category:'Hydrocarbon',phase:'Liquid',flammable:'Yes',toxic:'Yes',composition:'Benzene, Toluene, Xylene + H2',damage:[],params:['Chloride']},d,normFluid);
+  addSample('fluids','FLD','Cracked Gas',{category:'Gas',phase:'Gas',flammable:'Yes',toxic:'Yes',composition:'C2H4 + C3H6 + H2 + CH4',damage:[],params:['H2S','CO2']},d,normFluid);
+  function add(name,fluid,v){
+    var f=state.fluids.filter(function(x){return x.name===fluid;})[0];
+    if(f){v.fluidId=f.id;addSample('services','SVC',name,v,d,normService);}
+  }
+  add('Sour Water','Water',{medium:'Water + H2S 2% + NH3 1% + HCl 50ppm',phase:'Liquid',toxic:'Yes',flammable:'No',damage:['Sour Water Corrosion','Ammonium Bisulfide Corrosion','Sulfide Stress Cracking (SSC)','Hydrogen-Induced Cracking (HIC)'],paramValues:'pH=8.2; H2S=2%; NH3=1%'});
+  add('Reformate','Reformate',{medium:'Benzene 40% + Toluene 30% + Xylene 25% + H2 5%',phase:'Liquid',toxic:'Yes',flammable:'Yes',damage:[],paramValues:'Chloride=5ppm; H2=5%'});
+  add('Cracked Gas','Cracked Gas',{medium:'C2H4 30% + C3H6 15% + H2 20% + CH4 35%',phase:'Gas',toxic:'Yes',flammable:'Yes',damage:['CO2 Corrosion','H2S Wet Corrosion'],paramValues:'H2S=100ppm; CO2=500ppm'});
+  saveFluids();saveServices();
+  try{localStorage.setItem('caya-sf-streams','1');}catch(e){}
+}
+/* Cracked Gas (100 ppm H2S) is toxic: revise records loaded by the earlier version */
+function fixCrackedGas(){
+  [['fluids',saveFluids],['services',saveServices]].forEach(function(m){
+    state[m[0]].forEach(function(r){
+      if(r.name!=='Cracked Gas'||r.revision!=='01'||r.toxic!=='No')return;
+      r.revision='02';r.updated=today();r.toxic='Yes';
+      r.history.unshift({revision:'02',date:r.updated,note:'H2S 100 ppm',changes:[{label:'Toxic',from:'No',to:'Yes'}]});
+      m[1]();
+    });
+  });
+}
 function addSample(coll,prefix,name,v,d,norm){
   var list=state[coll],old=list.filter(function(x){return x.name.toLowerCase()===name.toLowerCase();})[0];
   if(old){if(old.revision==='01')Object.keys(v).forEach(function(k){if(isBlank(old[k])||(Array.isArray(old[k])&&!old[k].length))old[k]=v[k];});return;}
@@ -791,6 +818,8 @@ window.addEventListener('storage',function(e){
 if(!storageOk)showStorageProblem();
 loadAll();
 addSamples();
+addStreams();
+fixCrackedGas();
 renderAll();
 })();
 </script>

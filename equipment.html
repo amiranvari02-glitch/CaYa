@@ -116,11 +116,30 @@ function generalTab(rec){
     '<div class="panel"><h3>Lifecycle &amp; Status</h3><dl class="pairs"><dt>Status</dt><dd>'+C.cell(F('condition'),rec.condition)+'</dd><dt>Revision</dt><dd>'+esc(rec.revision)+'</dd><dt>Last Update</dt><dd>'+esc(rec.updated||'-')+'</dd><dt>Owner</dt><dd>'+C.cell(F('owner'),rec.owner)+'</dd></dl></div></div></div>'+
     C.historyHtml(rec.history).replace('<h4>','<h4 style="margin-top:28px">');
 }
+/* read live from Services & Fluids; temperature and pressure belong to the equipment record */
+function serviceInfo(id){
+  var s=M.serviceList().filter(function(x){return x.id===id;})[0];
+  if(!s)return '<p class="nr">Select a service to see its fluid data.</p>';
+  var f=(C.readRaw('caya-fluids')||[]).filter(function(x){return x.id===s.fluidId;})[0]||{};
+  return '<dl class="pairs">'+[['Fluid',f.name],['Medium',s.medium],['Phase',s.phase],['Toxic',s.toxic],['Flammable',s.flammable],['Damage mechanisms',(s.damage||[]).join(', ')],['Key values',s.paramValues]].map(function(p){
+    return '<dt>'+p[0]+'</dt><dd>'+(p[1]?esc(p[1]):'<span class="nr">Not reported</span>')+'</dd>';}).join('')+'</dl>';
+}
+document.addEventListener('change',function(e){
+  if(e.target.id!=='f-serviceId')return;
+  var s=M.serviceList().filter(function(x){return x.id===e.target.value;})[0],p=document.getElementById('f-phase');
+  if(!s||!p||!s.phase)return;
+  var want=s.phase.toLowerCase();
+  [].some.call(p.options,function(o){
+    var v=o.value.toLowerCase();
+    if(v===want||(want==='gas'&&v==='vapor')){p.value=o.value;return true;}
+    return false;
+  });
+});
 function processTab(rec){
   return '<div class="two-col"><div class="panel"><div class="panel-head"><h3>Process / Design Conditions</h3><button class="secondary-btn" type="button" data-action="eq-edit-process" data-id="'+esc(rec.id)+'">Edit</button></div>'+
     pairs(['serviceId','serviceText','phase','opTemp','designTemp','opPressure','designPressure','designCode','h2s','co2','corrosionLoop','normalNoFlow'],rec)+'</div>'+
-    '<div class="panel"><h3>Additional Process Inputs</h3>'+pairs(['flowVelocity','waterChemistry','ph','chloride','pressureCycle','startupShutdown','iowLimits','stressSources','processSource'],rec)+
-    '<div class="rule"><strong>Engineering rule:</strong> process values are source data. Changes create a new revision and remain traceable to the source record.</div></div></div>';
+    '<div><div class="panel"><h3>Service &amp; Fluid Data</h3>'+serviceInfo(rec.serviceId)+'</div><div class="panel"><h3>Additional Process Inputs</h3>'+pairs(['flowVelocity','waterChemistry','ph','chloride','pressureCycle','startupShutdown','iowLimits','stressSources','processSource'],rec)+
+    '<div class="rule"><strong>Engineering rule:</strong> process values are source data. Changes create a new revision and remain traceable to the source record.</div></div></div></div>';
 }
 function documentsTab(rec){
   var docs=M.documents.items.filter(function(d){return d.equipmentId===rec.id;});
