@@ -10,7 +10,8 @@
 <body>
 <script src="caya-core.js?v=10"></script>
 <script src="caya-models.js?v=10"></script>
-<script src="damage-library.js?v=1"></script>
+<script src="damage-library.js?v=2"></script>
+<script src="damage-gallery.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -33,7 +34,7 @@ var lib=C.crud({
   ],
   viewExtra:function(r){
     var n=M.screening.items.filter(function(s){return s.mechanismId===r.id&&s.status==='Active';});
-    return '<h4>Assigned to equipment</h4>'+(n.length?'<ul class="plain-list">'+n.map(function(s){var e=M.equipment.find(s.equipmentId);return '<li>'+esc(e?e.tag+' - '+e.name:s.equipmentId)+'</li>';}).join('')+'</ul>':'<p class="nr">Not assigned to any equipment.</p>');
+    return '<h4>Photo Gallery</h4><div data-gallery="'+esc(String(r.name).toLowerCase())+'"></div><h4>Assigned to equipment</h4>'+(n.length?'<ul class="plain-list">'+n.map(function(s){var e=M.equipment.find(s.equipmentId);return '<li>'+esc(e?e.tag+' - '+e.name:s.equipmentId)+'</li>';}).join('')+'</ul>':'<p class="nr">Not assigned to any equipment.</p>');
   },
   toggleWarn:function(r,deact){
     var n=M.screening.items.filter(function(s){return s.mechanismId===r.id&&s.status==='Active';});
