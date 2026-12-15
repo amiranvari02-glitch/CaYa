@@ -10,7 +10,125 @@
 <body>
 <script src="caya-core.js?v=10"></script>
 <script src="caya-models.js?v=10"></script>
-<script src="eq-components.js?v=1"></script>
+<script>
+/* Equipment components: design data, required thickness, thickness readings, remaining life.
+   Units: bar(g) in, MPa for stress, mm. Formulas match the Component Library IDs shown. */
+(function(){
+'use strict';
+var C=CayaCore,esc=C.esc,KEY='caya-eqcomponents',open=null,msg='';
+var TYPES={shell:{n:'Cylindrical shell',calc:'CALC-001',code:'ASME VIII-1 UG-27'},ellip:{n:'2:1 Elliptical head',calc:'CALC-005',code:'ASME VIII-1 UG-32'},
+  hemi:{n:'Hemispherical head',calc:'CALC-007',code:'ASME VIII-1 UG-32'},pipe:{n:'Straight pipe',calc:'CALC-024',code:'ASME B31.3 304.1.2'}};
+var FIELDS=[['tag','Component tag *','text'],['type','Type *','type'],['material','Material','text'],['P','Design pressure incl. static head, barg (blank = equipment)','num'],
+  ['D','Diameter, mm: inside for vessel, OUTSIDE for pipe *','num'],['S','Allowable stress S at design temp., MPa *','num'],['E','Joint / quality factor E *','num'],
+  ['W','Weld strength factor W (pipe)','num'],['Y','Coefficient Y (pipe)','num'],['tnom','Nominal thickness, mm *','num'],['ca','Corrosion allowance, mm','num'],
+  ['tstruct','Structural minimum thickness, mm','num'],['cls','Piping class (API 570, pipe only)','cls']];
+function all(){return C.readRaw(KEY)||[];}
+function save(list){C.writeRaw(KEY,list);}
+function of(eqId){return all().filter(function(x){return x.equipmentId===eqId&&x.status!=='Inactive';});}
+function f2(n){return n===null||!isFinite(n)?'—':n.toFixed(2);}
+function yrs(a,b){return (new Date(b)-new Date(a))/31557600000;}
+
+function calc(c,eq){
+  var P=(c.P!==null?c.P:Number(eq.designPressure))*0.1,S=c.S,E=c.E,D=c.D,ca=c.ca||0,t,w='',den,R=D/2+ca;
+  if(!(P>0))return {err:'Design pressure is missing: set it on the component or in Process / Design Conditions.'};
+  if(c.type==='shell'){den=S*E-0.6*P;t=P*R/den;if(P>0.385*S*E||t>R/2)w='Outside UG-27 thin-wall limits.';}
+  else if(c.type==='ellip'){den=2*S*E-0.2*P;t=P*(D+2*ca)/den;}
+  else if(c.type==='hemi'){den=2*S*E-0.2*P;t=P*R/den;if(P>0.665*S*E||t>0.356*R)w='Outside thin-wall limits.';}
+  else{den=2*(S*E*c.W+P*c.Y);t=P*D/den;if(t>=D/6)w='t ≥ D/6: B31.3 304.1.2 formula does not apply.';}
+  if(!(den>0))return {err:'Check S, E and pressure: the formula has no valid result.'};
+  var req=Math.max(t,c.tstruct||0,c.type==='pipe'?0:1.5);
+  return {P:P,t:t,req:req,warn:w};
+}
+function mawp(c,ta){
+  var loss=Math.max(0,c.tnom-ta),R=c.D/2+loss,SE=c.S*c.E;
+  if(c.type==='shell')return 10*SE*ta/(R+0.6*ta);
+  if(c.type==='ellip')return 10*2*SE*ta/(c.D+2*loss+0.2*ta);
+  if(c.type==='hemi')return 10*2*SE*ta/(R+0.2*ta);
+  return 10*2*SE*c.W*ta/(c.D-2*ta*c.Y);
+}
+function cmls(c,req){
+  var g={};c.readings.forEach(function(r){(g[r.cml]=g[r.cml]||[]).push(r);});
+  return Object.keys(g).map(function(k){
+    var a=g[k].sort(function(x,y){return x.date<y.date?-1:1;}),last=a[a.length-1],cr=null,st=null,lt=null;
+    if(a.length>1){
+      var prev=a[a.length-2];
+      st=(prev.t-last.t)/yrs(prev.date,last.date);lt=(a[0].t-last.t)/yrs(a[0].date,last.date);cr=Math.max(st,lt,0);
+    }
+    var rl=cr>0?(last.t-req)/cr:null,max=c.type==='pipe'&&c.cls==='1'?5:10;
+    var iv=last.t<req?0:rl===null?max:c.type!=='pipe'&&rl<4?Math.min(rl,2):Math.min(rl/2,max);
+    var d=new Date(last.date);d.setMonth(d.getMonth()+Math.floor(iv*12));
+    return {cml:k,last:last,st:st,lt:lt,cr:cr,rl:rl,next:d.toISOString().slice(0,10),low:last.t<req};
+  });
+}
+function results(c,eq){
+  var r=calc(c,eq);
+  if(r.err)return '<p class="eqc-bad">'+esc(r.err)+'</p>';
+  var T=TYPES[c.type],m=cmls(c,r.req),rev=false;
+  try{rev=!!(JSON.parse(localStorage.getItem('caya_calc_revisions'))||{})[T.calc];}catch(e){}
+  var gov=m.slice().sort(function(a,b){return (b.low-a.low)||(a.next<b.next?-1:1);})[0];
+  return '<p><strong>t calculated = '+f2(r.t)+' mm · t required = '+f2(r.req)+' mm</strong> <span class="muted">('+T.calc+', '+T.code+', P = '+f2(r.P*10)+' barg)</span><br><span class="muted">t required = larger of pressure, structural and code minimum. Corrosion allowance is not added: it is the margin being consumed.</span></p>'+
+  (r.warn?'<p class="eqc-bad">'+esc(r.warn)+'</p>':'')+(rev?'<p class="eqc-bad">The library has your own revision of '+T.calc+'. This calculation still uses the built-in formula.</p>':'')+
+  (gov?'<p class="'+(gov.low?'eqc-bad':'')+'"><strong>Governing CML '+esc(gov.cml)+':</strong> '+(gov.low?'BELOW required thickness. Evaluate now (repair or FFS, API 579).':'remaining life '+(gov.rl===null?'not determined (no measurable rate)':f2(gov.rl)+' years')+', suggested next thickness inspection by '+gov.next+'.')+'<br>MAWP at measured thickness: '+f2(mawp(c,gov.last.t))+' barg</p>':'')+
+  (m.length?'<div class="table-wrap"><table class="data-table"><thead><tr><th>CML</th><th>Last date</th><th>t actual</th><th>CR short</th><th>CR long</th><th>RL, years</th></tr></thead><tbody>'+m.map(function(x){return '<tr><td>'+esc(x.cml)+'</td><td>'+x.last.date+'</td><td>'+f2(x.last.t)+'</td><td>'+f2(x.st)+'</td><td>'+f2(x.lt)+'</td><td>'+f2(x.rl)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="nr">No thickness readings yet.</p>');
+}
+function form(c){
+  return '<div class="eqc-form">'+FIELDS.map(function(f){
+    var v=c?c[f[0]]:({E:1,W:1,Y:0.4,cls:'2'})[f[0]],i;
+    if(f[2]==='type')i='<select id="eqc-type">'+Object.keys(TYPES).map(function(k){return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+TYPES[k].n+'</option>';}).join('')+'</select>';
+    else if(f[2]==='cls')i='<select id="eqc-cls">'+['1','2','3'].map(function(k){return '<option'+(k===v?' selected':'')+'>'+k+'</option>';}).join('')+'</select>';
+    else i='<input id="eqc-'+f[0]+'" type="'+(f[2]==='num'?'number':'text')+'" step="any" value="'+esc(v===null||v===undefined?'':v)+'">';
+    return '<label>'+f[1]+i+'</label>';
+  }).join('')+'<button type="button" class="primary-btn" data-action="eqc-save" data-id="'+(c?c.id:'')+'">Save component</button> <button type="button" class="secondary-btn" data-action="eqc-cancel">Cancel</button></div>';
+}
+function html(eq){
+  var list=of(eq.id);
+  return '<style>.eqc-card{border:1px solid #8884;border-radius:8px;padding:14px;margin:12px 0}.eqc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:end}.eqc-form label{font-size:12px;font-weight:700}.eqc-form input,.eqc-form select{display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px}.eqc-bad{color:#b00020;font-weight:700}.eqc-read{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.eqc-read input{padding:7px}</style>'+
+  '<p class="eqc-bad">'+esc(msg)+'</p>'+(open==='new'?'<div class="eqc-card">'+form(null)+'</div>':'<button type="button" class="primary-btn" data-action="eqc-new">+ Add Component</button>')+
+  list.map(function(c){
+    var h='<div class="eqc-card"><h3>'+esc(c.tag)+' — '+TYPES[c.type].n+'</h3><p class="muted">'+esc(c.material||'Material not reported')+' | D = '+c.D+' mm | S = '+c.S+' MPa | E = '+c.E+' | t nom = '+c.tnom+' mm | Rev. '+c.revision+'</p>';
+    if(open===c.id)return h+form(c)+'</div>';
+    return h+results(c,eq)+'<div class="eqc-read"><input id="cml-'+c.id+'" placeholder="CML ID"><input id="dt-'+c.id+'" type="date"><input id="th-'+c.id+'" type="number" step="any" placeholder="Thickness, mm"><button type="button" class="secondary-btn" data-action="eqc-read" data-id="'+c.id+'">Add reading</button></div>'+
+      (c.readings.length?'<details><summary>All readings</summary>'+c.readings.map(function(r,i){return '<div>'+esc(r.cml)+' · '+r.date+' · '+r.t+' mm <button type="button" class="link-btn" data-action="eqc-unread" data-id="'+c.id+':'+i+'">Remove</button></div>';}).join('')+'</details>':'')+
+      '<button type="button" class="link-btn" data-action="eqc-edit" data-id="'+c.id+'">Edit design data</button> <button type="button" class="link-btn" data-action="eqc-del" data-id="'+c.id+'">Delete</button></div>';
+  }).join('');
+}
+function read(id){return document.getElementById(id).value.trim();}
+function action(a,id,eq){
+  var list=all(),key=String(id||'').split(':'),c=list.filter(function(x){return x.id===key[0];})[0];msg='';
+  if(a==='eqc-new')open='new';
+  else if(a==='eqc-edit')open=id;
+  else if(a==='eqc-cancel')open=null;
+  else if(a==='eqc-save'){
+    var v={};FIELDS.forEach(function(f){var s=read('eqc-'+f[0]);v[f[0]]=f[2]==='num'?(s===''?null:Number(s)):s;});
+    var bad=!v.tag||!(v.D>0)||!(v.S>0)||!(v.E>0&&v.E<=1)||!(v.tnom>0)||(v.type==='pipe'&&(!(v.W>0&&v.W<=1)||v.Y===null));
+    if(bad){
+      /* keep the typed values on screen */
+      document.querySelector('.eqc-form').insertAdjacentHTML('beforeend','<span class="eqc-bad">Fill the * fields. E and W must be between 0 and 1.</span>');return false;
+    }
+    if(c){
+      var ch=FIELDS.filter(function(f){return String(c[f[0]])!==String(v[f[0]]);}).map(function(f){return {label:f[0],from:c[f[0]],to:v[f[0]]};});
+      if(ch.length){c.revision=C.bump(c.revision);c.history.unshift({revision:c.revision,date:C.today(),changes:ch});for(var k in v)c[k]=v[k];}
+    }else{v.id=C.nextId('CMP',list);v.equipmentId=eq.id;v.status='Active';v.revision='01';v.history=[];v.readings=[];list.push(v);}
+    save(list);open=null;
+  }
+  else if(a==='eqc-read'){
+    var r={cml:read('cml-'+id),date:read('dt-'+id),t:Number(read('th-'+id))};
+    if(!r.cml||!r.date||!(r.t>0))msg='Reading needs CML ID, date and a thickness above zero.';
+    else if(r.date>C.today())msg='Reading date is in the future.';
+    else if(c.readings.some(function(x){return x.cml===r.cml&&x.date===r.date;}))msg='This CML already has a reading on that date.';
+    else{c.readings.push(r);save(list);}
+  }
+  else if(a==='eqc-unread'&&window.confirm('Remove this reading?')){
+    var old=c.readings.splice(Number(key[1]),1)[0];c.revision=C.bump(c.revision);
+    c.history.unshift({revision:c.revision,date:C.today(),changes:[{label:'Reading removed',from:old.cml+' '+old.date+' '+old.t,to:''}]});save(list);
+  }
+  else if(a==='eqc-del'&&window.confirm('Delete '+c.tag+'? It is kept as inactive.')){c.status='Inactive';save(list);}
+  return true;
+}
+window.CayaEqComp={html:html,action:action,count:function(id){return of(id).length;}};
+})();
+
+</script>
 <script>
 (function(){
 'use strict';
