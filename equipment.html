@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Caya — Equipment</title>
+<title>Caya — Asset</title>
 <link rel="stylesheet" href="styles.css?v=8">
 <link rel="stylesheet" href="caya-core.css?v=10">
 </head>
@@ -11,14 +11,14 @@
 <script src="caya-core.js?v=10"></script>
 <script src="caya-models.js?v=10"></script>
 <script>
-/* Equipment components: design data, required thickness, thickness readings, remaining life.
+/* Asset components: design data, required thickness, thickness readings, remaining life.
    Units: bar(g) in, MPa for stress, mm. Formulas match the Component Library IDs shown. */
 (function(){
 'use strict';
 var C=CayaCore,esc=C.esc,KEY='caya-eqcomponents',open=null,msg='';
 var TYPES={shell:{n:'Cylindrical shell',calc:'CALC-001',code:'ASME VIII-1 UG-27'},ellip:{n:'2:1 Elliptical head',calc:'CALC-005',code:'ASME VIII-1 UG-32'},
   hemi:{n:'Hemispherical head',calc:'CALC-007',code:'ASME VIII-1 UG-32'},pipe:{n:'Straight pipe',calc:'CALC-024',code:'ASME B31.3 304.1.2'}};
-var FIELDS=[['tag','Component tag *','text'],['type','Type *','type'],['material','Material','text'],['P','Design pressure incl. static head, barg (blank = equipment)','num'],
+var FIELDS=[['tag','Component tag *','text'],['type','Type *','type'],['material','Material','text'],['P','Design pressure incl. static head, barg (blank = asset)','num'],
   ['D','Diameter, mm: inside for vessel, OUTSIDE for pipe *','num'],['S','Allowable stress S at design temp., MPa *','num'],['E','Joint / quality factor E *','num'],
   ['W','Weld strength factor W (pipe)','num'],['Y','Coefficient Y (pipe)','num'],['tnom','Nominal thickness, mm *','num'],['ca','Corrosion allowance, mm','num'],
   ['tstruct','Structural minimum thickness, mm','num'],['cls','Piping class (API 570, pipe only)','cls']];
@@ -141,8 +141,8 @@ function active(x){return x.status==='Active';}
 
 /* ---------- controllers ---------- */
 var eq=C.crud({
-  name:'eq',entity:M.equipment,noun:'Equipment',sections:M.equipment.cfg.sections,addLabel:'+ Add',compact:true,
-  searchPlaceholder:'Search tag or name',emptyText:'No equipment yet. Add the first equipment.',
+  name:'eq',entity:M.equipment,noun:'Asset',sections:M.equipment.cfg.sections,addLabel:'+ Add',compact:true,
+  searchPlaceholder:'Search tag or name',emptyText:'No assets yet. Add the first asset.',
   title:function(r){return r.tag+' | '+r.name;},
   search:function(r){return [r.id,r.tag,r.name,r.function].join(' ');},
   filters:[
@@ -153,7 +153,7 @@ var eq=C.crud({
   ],
   columns:[
     {label:'Tag',render:function(r){return '<a class="link-cell" style="white-space:nowrap" href="#'+esc(r.id)+'">'+esc(r.tag)+'</a>'+(r.status==='Inactive'?' <span class="status-badge inactive">Inactive</span>':'');}},
-    {label:'Equipment Name',render:function(r){return esc(r.name);}},
+    {label:'Asset Name',render:function(r){return esc(r.name);}},
     {label:'Unit',render:function(r){return C.cell(F('unit'),r.unit);}},
     {label:'Area',render:function(r){return C.cell(F('area'),r.area);}},
     {label:'Type',render:function(r){return C.cell(F('equipmentType'),r.equipmentType);}},
@@ -174,7 +174,7 @@ var eq=C.crud({
     if(!deact)return '';
     var d=M.documents.items.filter(function(x){return x.equipmentId===r.id&&active(x);}).length;
     var i=M.inspections.items.filter(function(x){return x.equipmentId===r.id&&active(x);}).length;
-    return (d||i)?'<div class="notice warn">This equipment has '+d+' document record'+(d===1?'':'s')+' and '+i+' inspection report'+(i===1?'':'s')+'. They stay on file and remain traceable.</div>':'';
+    return (d||i)?'<div class="notice warn">This asset has '+d+' document record'+(d===1?'':'s')+' and '+i+' inspection report'+(i===1?'':'s')+'. They stay on file and remain traceable.</div>':'';
   },
   onCreated:function(rec){window.location.hash=rec.id;},
   onChange:function(){refreshView();}
@@ -208,10 +208,10 @@ function renderStats(){
   var act=M.equipment.items.filter(active);
   var due=act.filter(function(e){return e.condition==='Inspection Due';}).length;
   var fin=M.inspections.items.filter(function(i){return active(i)&&i.finding==='Yes';}).length;
-  el.innerHTML='<span class="stat blue">'+act.length+' Equipment</span><span class="stat amber">'+due+' Due</span><span class="stat red">'+fin+(fin===1?' Finding':' Findings')+'</span>';
+  el.innerHTML='<span class="stat blue">'+act.length+' Asset</span><span class="stat amber">'+due+' Due</span><span class="stat red">'+fin+(fin===1?' Finding':' Findings')+'</span>';
 }
 function renderList(){
-  view.innerHTML='<div class="equipment-header"><div><h2>Equipment</h2><p class="placeholder">Engineering Data &rarr; Equipment | searchable master equipment list</p></div><div class="page-actions">'+eq.addButtonHtml()+C.backupButtonsHtml()+'</div></div><div id="eq-container"></div><div class="stats" id="eq-stats"></div><p class="muted" style="margin-top:16px"><strong>Click any equipment to open the Equipment Detail / Lifecycle view.</strong> Equipment is the primary engineering object. Linked Engineering Data, Inspection, Corrosion, RBI and FFS records remain traceable to it.</p>';
+  view.innerHTML='<div class="equipment-header"><div><h2>Asset</h2><p class="placeholder">Engineering Data &rarr; Asset | searchable master asset list</p></div><div class="page-actions">'+eq.addButtonHtml()+C.backupButtonsHtml()+'</div></div><div id="eq-container"></div><div class="stats" id="eq-stats"></div><p class="muted" style="margin-top:16px"><strong>Click any asset to open the Asset Detail / Lifecycle view.</strong> Asset is the primary engineering object. Linked Engineering Data, Inspection, Corrosion, RBI and FFS records remain traceable to it.</p>';
   eq.cfg.container=C.$('eq-container');
   eq.mount();
   renderStats();
@@ -225,17 +225,23 @@ function tabsHtml(rec,tab){
   var nd=M.documents.items.filter(function(d){return d.equipmentId===rec.id&&active(d);}).length;
   var ni=M.inspections.items.filter(function(i){return i.equipmentId===rec.id&&active(i);}).length;
   var t=[['general','General Information'],['process','Process / Design Conditions'],['components','Components ('+CayaEqComp.count(rec.id)+')'],['documents','Documents ('+nd+')'],['inspection','Inspection ('+ni+')']];
-  return '<nav class="tabs" aria-label="Equipment sections">'+t.map(function(x){return '<a class="tab'+(x[0]===tab?' active':'')+'" href="#'+esc(rec.id)+(x[0]==='general'?'':'/'+x[0])+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+esc(x[1])+'</a>';}).join('')+'</nav>';
+  return '<nav class="tabs" aria-label="Asset sections">'+t.map(function(x){return '<a class="tab'+(x[0]===tab?' active':'')+'" href="#'+esc(rec.id)+(x[0]==='general'?'':'/'+x[0])+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+esc(x[1])+'</a>';}).join('')+'</nav>';
+}
+function designCodesHtml(rec){
+  var add=rec.additionalCodes||[];
+  return '<dl class="pairs"><dt>Primary design code</dt><dd>'+(rec.designCode?esc(rec.designCode)+(rec.designCodeEdition?' | '+esc(rec.designCodeEdition):''):'<span class="nr">Not reported</span>')+'</dd></dl>'+
+    (add.length?'<table class="mini-table"><thead><tr><th>Additional code</th><th>Edition</th><th>Scope</th></tr></thead><tbody>'+add.map(function(a){return '<tr><td>'+esc(a.code||'')+'</td><td>'+esc(a.edition||'')+'</td><td>'+esc(a.scope||'')+'</td></tr>';}).join('')+'</tbody></table>':'<p class="nr">No additional design codes.</p>');
 }
 function generalTab(rec){
   return '<div class="two-col"><div>'+
-    '<div class="panel"><div class="panel-head"><h3>General Information</h3><button class="secondary-btn" type="button" data-action="eq-edit-general" data-id="'+esc(rec.id)+'">Edit</button></div>'+pairs(['name','function','unit','area','equipmentType','insulation','paintCoating','category','concernType'],rec)+'</div>'+
+    '<div class="panel"><div class="panel-head"><h3>General Information</h3><button class="secondary-btn" type="button" data-action="eq-edit-general" data-id="'+esc(rec.id)+'">Edit</button></div>'+pairs(['name','function','unit','area','assetClass','equipmentType','insulation','paintCoating','category','concernType'],rec)+'</div>'+
+    '<div class="panel"><h3>Design Codes</h3>'+designCodesHtml(rec)+'</div>'+
     '<div class="panel"><h3>Classification</h3>'+pairs(['materialId','materialText','inspectionCategory','rbiCriticality'],rec)+'</div></div><div>'+
-    '<div class="panel"><h3>Equipment Description</h3><div class="note-box">'+(rec.description?esc(rec.description):'<span class="nr">Free engineering notes / operating context / special inspection considerations.</span>')+'</div></div>'+
+    '<div class="panel"><h3>Asset Description</h3><div class="note-box">'+(rec.description?esc(rec.description):'<span class="nr">Free engineering notes / operating context / special inspection considerations.</span>')+'</div></div>'+
     '<div class="panel"><h3>Lifecycle &amp; Status</h3><dl class="pairs"><dt>Status</dt><dd>'+C.cell(F('condition'),rec.condition)+'</dd><dt>Revision</dt><dd>'+esc(rec.revision)+'</dd><dt>Last Update</dt><dd>'+esc(rec.updated||'-')+'</dd><dt>Owner</dt><dd>'+C.cell(F('owner'),rec.owner)+'</dd></dl></div></div></div>'+
     C.historyHtml(rec.history).replace('<h4>','<h4 style="margin-top:28px">');
 }
-/* read live from Services & Fluids; temperature and pressure belong to the equipment record */
+/* read live from Services & Fluids; temperature and pressure belong to the asset record */
 function serviceInfo(id){
   var s=M.serviceList().filter(function(x){return x.id===id;})[0];
   if(!s)return '<p class="nr">Select a service to see its fluid data.</p>';
@@ -256,7 +262,7 @@ document.addEventListener('change',function(e){
 });
 function processTab(rec){
   return '<div class="two-col"><div class="panel"><div class="panel-head"><h3>Process / Design Conditions</h3><button class="secondary-btn" type="button" data-action="eq-edit-process" data-id="'+esc(rec.id)+'">Edit</button></div>'+
-    pairs(['serviceId','serviceText','phase','opTemp','designTemp','opPressure','designPressure','designCode','h2s','co2','corrosionLoop','normalNoFlow'],rec)+'</div>'+
+    pairs(['serviceId','serviceText','phase','opTemp','designTemp','opPressure','designPressure','h2s','co2'],rec)+'</div>'+
     '<div><div class="panel"><h3>Service &amp; Fluid Data</h3>'+serviceInfo(rec.serviceId)+'</div><div class="panel"><h3>Additional Process Inputs</h3>'+pairs(['flowVelocity','waterChemistry','ph','chloride','pressureCycle','startupShutdown','iowLimits','stressSources','processSource'],rec)+
     '<div class="rule"><strong>Engineering rule:</strong> process values are source data. Changes create a new revision and remain traceable to the source record.</div></div></div></div>';
 }
@@ -270,9 +276,9 @@ function documentsTab(rec){
   var rows=docs.slice().sort(function(a,b){return String(a.docType).localeCompare(String(b.docType))||C.byId(a,b);});
   var D=function(k){return M.documents.field(k);};
   var table=rows.length?'<div class="table-wrap"><table class="data-table equipment-table"><thead><tr><th>Type</th><th>Title / Number</th><th>Rev.</th><th>Issue Date</th><th>Source</th><th>Format</th><th>Location</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
-    rows.map(function(d){return '<tr><td>'+esc(d.docType)+'</td><td><strong>'+esc(d.title)+'</strong></td><td>'+C.cell(D('docRevision'),d.docRevision)+'</td><td>'+C.cell(D('issueDate'),d.issueDate)+'</td><td>'+C.cell(D('source'),d.source)+'</td><td>'+C.cell(D('format'),d.format)+'</td><td><div class="cell-wrap">'+C.cell(D('location'),d.location)+'</div></td><td>'+C.cell(D('access'),d.access)+'</td><td>'+C.badge(d.status)+'</td><td>'+doc.rowActions(d)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">No documents registered for this equipment.</div>';
+    rows.map(function(d){return '<tr><td>'+esc(d.docType)+'</td><td><strong>'+esc(d.title)+'</strong></td><td>'+C.cell(D('docRevision'),d.docRevision)+'</td><td>'+C.cell(D('issueDate'),d.issueDate)+'</td><td>'+C.cell(D('source'),d.source)+'</td><td>'+C.cell(D('format'),d.format)+'</td><td><div class="cell-wrap">'+C.cell(D('location'),d.location)+'</div></td><td>'+C.cell(D('access'),d.access)+'</td><td>'+C.badge(d.status)+'</td><td>'+doc.rowActions(d)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">No documents registered for this asset.</div>';
   return '<div class="panel"><div class="panel-head"><h3>Documents &amp; Engineering Records</h3><button class="primary-btn" type="button" data-action="eq-doc-add" data-id="'+esc(rec.id)+'">+ Add Document</button></div><div class="doc-grid">'+cards+'</div>'+table+
-    '<p class="muted" style="margin-top:14px">Document type &bull; revision &bull; issue date &bull; source &bull; linked equipment revision &bull; access control. Caya keeps the register record and the file location; the files themselves stay in your document system.</p></div>';
+    '<p class="muted" style="margin-top:14px">Document type &bull; revision &bull; issue date &bull; source &bull; linked asset revision &bull; access control. Caya keeps the register record and the file location; the files themselves stay in your document system.</p></div>';
 }
 function inspectionTab(rec){
   var rows=M.inspections.items.filter(function(i){return i.equipmentId===rec.id;}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||C.byId(b,a);});
@@ -282,14 +288,14 @@ function inspectionTab(rec){
       var ffs=i.ffsRef?esc(i.ffsRef):(i.disposition==='FFS required'?'<span class="miss" style="color:#a35d00;font-weight:700">Required</span>':'<span class="nr">—</span>');
       var find=i.finding==='Yes'?'<strong style="color:#a12626">Yes</strong> <button class="link-btn" type="button" data-action="ins-view" data-id="'+esc(i.id)+'">Open &rarr;</button>':C.cell(I('finding'),i.finding);
       return '<tr><td>'+esc(i.date||'-')+'</td><td>'+C.cell(I('inspector'),i.inspector)+'</td><td><strong>'+esc(i.title)+'</strong></td><td>'+C.cell(I('methodId'),i.methodId)+'</td><td>'+(i.fileRef?'<span style="color:#17803d;font-weight:700">&#10003;</span>':'<span class="nr">—</span>')+'</td><td>'+find+'</td><td>'+ffs+'</td><td>'+C.badge(i.status)+'</td><td>'+ins.rowActions(i)+'</td></tr>';
-    }).join('')+'</tbody></table></div>':'<div class="empty-state">No inspection reports for this equipment yet.</div>';
+    }).join('')+'</tbody></table></div>':'<div class="empty-state">No inspection reports for this asset yet.</div>';
   return '<div class="panel"><div class="panel-head"><h3>Inspection Results</h3><button class="primary-btn" type="button" data-action="eq-ins-add" data-id="'+esc(rec.id)+'">+ Add Report</button></div>'+table+
     '<div class="rule"><strong>Finding</strong> = structured record: defect / mechanism / location / evidence / severity / disposition.<br><strong>Workflow:</strong> Finding &rarr; review &rarr; engineering assessment &rarr; FFS case when required &rarr; action / follow-up. The review and FFS steps will be added with the Workflow and FFS modules.</div></div>';
 }
 function renderDetail(rec,tab){
   var cond=rec.condition,cls=cond==='In Service'?'green':(cond==='Inspection Due'?'amber':'grey');
   var body=tab==='components'?CayaEqComp.html(rec):tab==='process'?processTab(rec):tab==='documents'?documentsTab(rec):tab==='inspection'?inspectionTab(rec):generalTab(rec);
-  view.innerHTML='<a class="back-link" href="#">&larr; All equipment</a><div class="detail-head"><div><h2>'+esc(rec.tag)+' &nbsp;|&nbsp; '+esc(rec.name)+'</h2><p class="muted">Equipment profile is revision-controlled; current condition is a dashboard view.</p></div><div class="chips">'+
+  view.innerHTML='<a class="back-link" href="#">&larr; All assets</a><div class="detail-head"><div><h2>'+esc(rec.tag)+' &nbsp;|&nbsp; '+esc(rec.name)+'</h2><p class="muted">Asset profile is revision-controlled; current condition is a dashboard view.</p></div><div class="chips">'+
     (cond?'<span class="chip-pill '+cls+'">'+esc(cond)+'</span>':'')+'<span class="chip-pill">Rev. '+esc(rec.revision)+'</span>'+(rec.status==='Inactive'?'<span class="chip-pill grey">Inactive record</span>':'')+
     '<button class="secondary-btn" type="button" data-action="eq-toggle" data-id="'+esc(rec.id)+'">'+(rec.status==='Active'?'Deactivate':'Reactivate')+'</button></div></div>'+tabsHtml(rec,tab)+body;
 }
@@ -299,7 +305,7 @@ function route(){
   var h=decodeURIComponent(window.location.hash.replace(/^#/,''));
   if(!h){current=null;renderList();return;}
   var p=h.split('/'),rec=M.equipment.find(p[0]);
-  if(!rec){current=null;renderList();C.notify('Equipment '+p[0]+' was not found.','err');return;}
+  if(!rec){current=null;renderList();C.notify('Asset '+p[0]+' was not found.','err');return;}
   var tab=['general','process','components','documents','inspection'].indexOf(p[1])>=0?p[1]:'general';
   current={id:rec.id,tab:tab};
   renderDetail(rec,tab);

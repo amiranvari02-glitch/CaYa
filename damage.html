@@ -33,11 +33,11 @@ var lib=C.crud({
   ],
   viewExtra:function(r){
     var n=M.screening.items.filter(function(s){return s.mechanismId===r.id&&s.status==='Active';});
-    return '<h4>Assigned to equipment</h4>'+(n.length?'<ul class="plain-list">'+n.map(function(s){var e=M.equipment.find(s.equipmentId);return '<li>'+esc(e?e.tag+' - '+e.name:s.equipmentId)+'</li>';}).join('')+'</ul>':'<p class="nr">Not assigned to any equipment.</p>');
+    return '<h4>Assigned to asset</h4>'+(n.length?'<ul class="plain-list">'+n.map(function(s){var e=M.equipment.find(s.equipmentId);return '<li>'+esc(e?e.tag+' - '+e.name:s.equipmentId)+'</li>';}).join('')+'</ul>':'<p class="nr">Not assigned to any asset.</p>');
   },
   toggleWarn:function(r,deact){
     var n=M.screening.items.filter(function(s){return s.mechanismId===r.id&&s.status==='Active';});
-    return deact&&n.length?'<div class="notice warn">This mechanism is assigned to '+n.length+' equipment record'+(n.length>1?'s':'')+'. The assignments stay, but new assignments cannot use an inactive mechanism.</div>':'';
+    return deact&&n.length?'<div class="notice warn">This mechanism is assigned to '+n.length+' asset record'+(n.length>1?'s':'')+'. The assignments stay, but new assignments cannot use an inactive mechanism.</div>':'';
   },
   onChange:function(){renderScreening();}
 });
@@ -48,7 +48,7 @@ var scr=C.crud({
   title:function(){return 'Screening assignment';},
   validate:function(m,id){
     var dup=M.screening.items.some(function(s){return s.id!==id&&s.status==='Active'&&s.equipmentId===m.equipmentId&&s.mechanismId===m.mechanismId;});
-    return dup?['This mechanism is already assigned to the equipment.']:[];
+    return dup?['This mechanism is already assigned to the asset.']:[];
   },
   onChange:function(){renderScreening();}
 });
@@ -64,7 +64,7 @@ function renderScreening(){
   var sel=C.$('screen-eq');
   if(sel){sel.innerHTML=list.map(function(e){return '<option value="'+esc(e.id)+'"'+(e.id===selEq?' selected':'')+'>'+esc(M.eqText(e))+'</option>';}).join('');}
   var e=selEq?M.equipment.find(selEq):null;
-  if(!e){box.innerHTML='<div class="empty-state">No active equipment. Add equipment first.</div>';return;}
+  if(!e){box.innerHTML='<div class="empty-state">No active asset. Add asset first.</div>';return;}
   var F=function(k){return M.equipment.field(k);};
   var mat=e.materialId?M.materials.find(e.materialId):null;
   var svc=e.serviceId?M.serviceName(e.serviceId):null;
@@ -84,7 +84,7 @@ function renderScreening(){
   var chips=assigned.length?'<div class="mech-list">'+assigned.map(function(s){
     var m=M.mechanisms.find(s.mechanismId);
     return '<div style="display:flex;gap:10px;align-items:center"><button type="button" class="mech-chip'+(s.mechanismId===selMech?' active':'')+'" data-action="pick-mech" data-id="'+esc(s.mechanismId)+'"><strong>'+esc(m?m.name:s.mechanismId)+'</strong><span>'+(s.basis?esc(s.basis):'<span class="nr">No basis entered</span>')+'</span></button><span class="row-actions"><button class="link-btn" type="button" data-action="scr-edit" data-id="'+esc(s.id)+'">Edit</button><button class="link-btn" type="button" data-action="scr-toggle" data-id="'+esc(s.id)+'">Remove</button></span></div>';
-  }).join('')+'</div>':'<div class="empty-state">No damage mechanisms assigned to this equipment yet.</div>';
+  }).join('')+'</div>':'<div class="empty-state">No damage mechanisms assigned to this asset yet.</div>';
   var mech=selMech?M.mechanisms.find(selMech):null;
   var detail='<div class="empty-state">Select a mechanism to see its knowledge record.</div>';
   if(mech){
@@ -96,14 +96,14 @@ function renderScreening(){
       pair('Related mechanisms',val(MF('related'),mech.related))+pair('Reference',val(MF('reference'),mech.reference))+'</dl>';
   }
   box.innerHTML='<div class="two-col" style="grid-template-columns:minmax(260px,1fr) 2fr"><div class="panel"><h3>Screening Inputs</h3>'+inputs+
-    '<p class="muted" style="margin-top:14px">Values come from the equipment record. Edit them in Equipment &gt; Process / Design Conditions.</p></div><div>'+
+    '<p class="muted" style="margin-top:14px">Values come from the asset record. Edit them in Asset &gt; Process / Design Conditions.</p></div><div>'+
     '<div class="panel"><div class="panel-head"><h3>Potential Damage Mechanisms</h3><button class="primary-btn" type="button" data-action="assign-mech">+ Assign mechanism</button></div>'+chips+
     '<p class="muted" style="margin-top:14px">The engineer decides which mechanisms apply and records the basis. Automatic rule-based screening will be added later.</p></div>'+
     '<div class="panel">'+detail+'</div></div></div>';
 }
 
 view.innerHTML='<div class="equipment-header"><div><h2>Damage Mechanism Knowledge</h2><p class="placeholder">Screening uses material + temperature + service + environment. Detailed knowledge records stay linked to API 571 as references, without copying the standard text.</p></div><div class="page-actions">'+lib.addButtonHtml()+C.backupButtonsHtml()+'</div></div>'+
-  '<div class="section"><div class="toolbar-grid" style="grid-template-columns:minmax(220px,420px)"><select id="screen-eq" class="filter-select" aria-label="Equipment for screening"></select></div><div id="screen-box"></div></div>'+
+  '<div class="section"><div class="toolbar-grid" style="grid-template-columns:minmax(220px,420px)"><select id="screen-eq" class="filter-select" aria-label="Asset for screening"></select></div><div id="screen-box"></div></div>'+
   '<div class="section"><h3 class="subhead">Damage Mechanism Library</h3><p class="muted">Structured knowledge records: your own summaries and company-specific additions.</p><div id="dmg-container"></div></div>';
 lib.cfg.container=C.$('dmg-container');
 lib.mount();

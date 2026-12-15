@@ -484,7 +484,7 @@ C.importFile=function(file,done){
 var NAV=[
   {id:'dashboard',href:'index.html?v=10',icon:'⌂',label:'Dashboard'},
   {group:'ENGINEERING DATA'},
-  {id:'equipment',href:'equipment.html?v=10',icon:'▣',label:'Equipment'},
+  {id:'equipment',href:'equipment.html?v=10',icon:'▣',label:'Asset'},
   {id:'components',href:'components.html?v=10',icon:'◫',label:'Components'},
   {id:'services',href:'services.html?v=10',icon:'≋',label:'Services &amp; Fluids'},
   {id:'materials',href:'materials.html?v=10',icon:'◆',label:'Materials'},

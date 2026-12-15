@@ -10,6 +10,9 @@ var LEVELS=['Not expected','Low','Medium','High'];
 M.lists={
   families:['Carbon Steel','Low Alloy Steel','Stainless Steel','Duplex Stainless Steel','Nickel Alloy','Other'],
   forms:['Plate','Pipe','Tube','Forging','Casting','Bar','Fitting','Bolting','Other'],
+  /* asset type drives which components the Component Library offers (add one line to extend) */
+  assetClasses:['Fixed Static','Piping','Rotating Equipment'],
+  designCodes:['ASME VIII Div.1','ASME VIII Div.2','ASME B31.3','TEMA','API 650','API 620','API 610','API 618'],
   eqTypes:['Vessel','Tower / Column','Exchanger','Reactor','Tank','Piping','Pump','Compressor','Furnace / Heater','Other'],
   insulation:['None','Hot insulated','Cold insulated','Personnel protection'],
   conditions:['In Service','Inspection Due','Standby','Out of Service','Decommissioned'],
@@ -147,7 +150,7 @@ M.mechanisms=new C.Entity({key:'caya-mechanisms',prefix:'DMG',noun:'Damage Mecha
     {title:'Applicability',fields:[
       {key:'affectedMaterials',label:'Affected materials',type:'textarea',maxLength:600},
       {key:'criticalFactors',label:'Critical factors',type:'textarea',maxLength:600},
-      {key:'affectedUnits',label:'Affected units or equipment',type:'textarea',maxLength:600},
+      {key:'affectedUnits',label:'Affected units or asset',type:'textarea',maxLength:600},
       {key:'appearance',label:'Appearance / morphology',type:'textarea',maxLength:600}
     ]},
     {title:'Control and monitoring',fields:[
@@ -185,7 +188,7 @@ M.methods=new C.Entity({key:'caya-methods',prefix:'MTH',noun:'Method',nameKey:'c
       {key:'preparation',label:'Preparation',type:'text',maxLength:160}
     ]},
     {title:'NDT variables',note:'Store the variables that define how the method or technique is applied.',fields:[
-      {key:'equipment',label:'Equipment',type:'text',maxLength:160},
+      {key:'equipment',label:'Asset',type:'text',maxLength:160},
       {key:'sensitivity',label:'Sensitivity / calibration',type:'text',maxLength:160},
       {key:'coverage',label:'Coverage',type:'text',maxLength:160},
       {key:'surfaceCondition',label:'Surface condition',type:'text',maxLength:160},
@@ -210,7 +213,7 @@ M.methods=new C.Entity({key:'caya-methods',prefix:'MTH',noun:'Method',nameKey:'c
   }
 });
 
-/* ---------- equipment ---------- */
+/* ---------- asset ---------- */
 var F_MATERIAL={key:'materialId',label:'Primary material',type:'ref',refs:refOptions(M.materials,M.matText),refText:refTextFn(M.materials,M.matText),hint:'Choose from the Materials database.'};
 var F_SERVICE={key:'serviceId',label:'Service / Fluid',type:'ref',
   refs:function(cur){return M.serviceList().filter(function(s){return s.status!=='Inactive'||s.id===cur;}).map(function(s){return {v:s.id,t:s.name+' ('+s.id+')'};});},
@@ -219,20 +222,29 @@ var F_SERVICE={key:'serviceId',label:'Service / Fluid',type:'ref',
 M.EQ_GENERAL=[
   {title:'General information',fields:[
     {key:'tag',label:'Tag',type:'text',required:true,maxLength:40,hint:'For example 42-V-30001.'},
-    {key:'name',label:'Equipment name',type:'text',required:true,maxLength:100},
+    {key:'name',label:'Asset name',type:'text',required:true,maxLength:100},
     {key:'function',label:'Function',type:'text',maxLength:160,wide:true},
     {key:'unit',label:'Unit',type:'text',maxLength:60},
     {key:'area',label:'Area',type:'text',maxLength:60},
-    {key:'equipmentType',label:'Equipment type',type:'select',options:M.lists.eqTypes},
+    {key:'assetClass',label:'Asset type',type:'select',options:M.lists.assetClasses,required:true,hint:'Fixed Static, Piping or Rotating Equipment. Piping assets are corrosion loops, for example PL-QW-001.'},
+    {key:'equipmentType',label:'Asset sub-type',type:'select',options:M.lists.eqTypes},
     {key:'insulation',label:'Insulation',type:'select',options:M.lists.insulation},
     {key:'paintCoating',label:'Paint / coating',type:'text',maxLength:80},
     {key:'category',label:'Category',type:'text',maxLength:80},
     {key:'concernType',label:'Concern type',type:'text',maxLength:120,wide:true}
   ]},
+  {title:'Design codes',note:'The primary code is the main design basis. Additional codes cover complementary requirements. Which code applies to which component is decided in the Component Library.',fields:[
+    {key:'designCode',label:'Primary design code',type:'select',options:M.lists.designCodes},
+    {key:'designCodeEdition',label:'Edition / year / revision',type:'text',maxLength:40},
+    {key:'additionalCodes',label:'Additional design codes',type:'table',cols:[
+      {key:'code',label:'Code',type:'select',options:M.lists.designCodes},
+      {key:'edition',label:'Edition / year / revision',type:'text'},
+      {key:'scope',label:'Applicable scope or purpose',type:'text'}]}
+  ]},
   {title:'Lifecycle and status',fields:[
     {key:'condition',label:'Status',type:'select',options:M.lists.conditions},
     {key:'owner',label:'Owner',type:'text',maxLength:80},
-    {key:'description',label:'Equipment description / notes',type:'textarea',rows:4,wide:true,maxLength:1500,blank:'—',hint:'Free engineering notes, operating context, special inspection considerations.'}
+    {key:'description',label:'Asset description / notes',type:'textarea',rows:4,wide:true,maxLength:1500,blank:'—',hint:'Free engineering notes, operating context, special inspection considerations.'}
   ]},
   {title:'Classification',fields:[
     F_MATERIAL,
@@ -246,15 +258,12 @@ M.EQ_PROCESS=[
     F_SERVICE,
     {key:'serviceText',label:'Service (free text)',type:'text',maxLength:80,hint:'Use when there is no service record yet.'},
     {key:'phase',label:'Phase',type:'select',options:M.lists.phases},
-    {key:'designCode',label:'Design code',type:'text',maxLength:80},
     {key:'opTemp',label:'Operating temperature',unit:'°C',type:'number',min:-273.15,max:2000},
     {key:'designTemp',label:'Design temperature',unit:'°C',type:'number',min:-273.15,max:2000},
     {key:'opPressure',label:'Operating pressure',unit:'barg',type:'number',min:-1.02,max:2000},
     {key:'designPressure',label:'Design pressure',unit:'barg',type:'number',min:-1.02,max:2000},
     {key:'h2s',label:'H₂S',type:'select',options:LEVELS},
-    {key:'co2',label:'CO₂',type:'select',options:LEVELS},
-    {key:'corrosionLoop',label:'Corrosion loop',type:'text',maxLength:40},
-    {key:'normalNoFlow',label:'Normal no flow',type:'select',options:YESNO}
+    {key:'co2',label:'CO₂',type:'select',options:LEVELS}
   ]},
   {title:'Additional process inputs',note:'Process values are source data. Changes create a new revision and stay traceable to the source record.',fields:[
     {key:'flowVelocity',label:'Flow / velocity',type:'text',maxLength:120},
@@ -268,14 +277,25 @@ M.EQ_PROCESS=[
     {key:'processSource',label:'Source of process data',type:'text',maxLength:160,wide:true,hint:'Datasheet, PFD, lab report or other source record.'}
   ]}
 ];
-M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Equipment',nameKey:'tag',unique:['tag'],
+var CLASS_OF={'Vessel':'Fixed Static','Tower / Column':'Fixed Static','Exchanger':'Fixed Static','Reactor':'Fixed Static','Tank':'Fixed Static','Furnace / Heater':'Fixed Static','Piping':'Piping','Pump':'Rotating Equipment','Compressor':'Rotating Equipment'};
+M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Asset',nameKey:'tag',unique:['tag'],migrateVersion:'v2-asset',
+  migrate:function(x){
+    if('assetClass' in x)return x;
+    var y=Object.assign({},x),gone=[];
+    y.assetClass=CLASS_OF[x.equipmentType]||null;
+    /* the two removed fields keep their values in the revision history */
+    [['corrosionLoop','Corrosion loop'],['normalNoFlow','Normal no flow']].forEach(function(f){if(!C.isBlank(x[f[0]]))gone.push({label:f[1]+' (field removed)',from:String(x[f[0]]),to:'—'});delete y[f[0]];});
+    y.history=(x.history||[]).slice();
+    y.history.unshift({revision:x.revision||'01',date:C.today(),note:'Structure update: Asset type added, Design codes section added'+(y.assetClass?'.':'. Asset type could not be derived from the sub-type: select it when editing.'),changes:gone});
+    return y;
+  },
   sections:M.EQ_GENERAL.concat(M.EQ_PROCESS),
   seed:function(){
     function e(id,tag,name,unit,area,type,ins,cat,rbi,cond,extra){return Object.assign({id:id,tag:tag,name:name,unit:unit,area:area,equipmentType:type,insulation:ins,inspectionCategory:cat,rbiCriticality:rbi,condition:cond,status:'Active',revision:'01',updated:d},extra||{});}
     return [
       e('EQ-001','42-V-30001','Quench Water Tower','LDPE','North','Vessel','Hot insulated','External / Internal','Medium','In Service',{
         function:'Cooling / separation of quench water',paintCoating:'Epoxy system',category:'Overhaul',concernType:'Inspection / Mechanical / Operation Concern',owner:'Mechanical / Inspection',
-        materialId:'MAT-001',serviceId:'SVC-001',phase:'Liquid',opTemp:85,designTemp:120,opPressure:3.2,designPressure:6,h2s:'Not expected',co2:'Low',corrosionLoop:'CW-04',normalNoFlow:'No',chloride:150,stressSources:'Pressure + thermal'}),
+        materialId:'MAT-001',serviceId:'SVC-001',phase:'Liquid',opTemp:85,designTemp:120,opPressure:3.2,designPressure:6,h2s:'Not expected',co2:'Low',chloride:150,stressSources:'Pressure + thermal'}),
       e('EQ-002','30-E-201','Quench Water Exchanger','LDPE','North','Exchanger','Hot insulated','UTWT / Visual','High','In Service',{materialText:'CS + SS',serviceText:'Wash Oil / Water'}),
       e('EQ-003','41-R-1201','LDPE Reactor','LDPE','Reactor','Reactor','Hot insulated','Internal / NDT','High','Inspection Due',{materialId:'MAT-002',serviceText:'Ethylene / Catalyst'}),
       e('EQ-004','31-T-201','Storage Tank','Utility','Tank Farm','Tank','None','Visual / UT','Low','In Service',{materialId:'MAT-001',serviceText:'Process Water'})
@@ -283,7 +303,7 @@ M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Equipment',name
   }
 });
 M.eqText=function(x){return x.tag+' - '+x.name;};
-M.eqRef={key:'equipmentId',label:'Equipment',type:'ref',required:true,refs:refOptions(M.equipment,M.eqText),refText:refTextFn(M.equipment,M.eqText)};
+M.eqRef={key:'equipmentId',label:'Asset',type:'ref',required:true,refs:refOptions(M.equipment,M.eqText),refText:refTextFn(M.equipment,M.eqText)};
 
 /* ---------- documents (register of controlled documents, metadata only) ---------- */
 M.documents=new C.Entity({key:'caya-documents',prefix:'DOC',noun:'Document',nameKey:'title',
@@ -297,7 +317,7 @@ M.documents=new C.Entity({key:'caya-documents',prefix:'DOC',noun:'Document',name
       {key:'source',label:'Source',type:'text',maxLength:120},
       {key:'format',label:'File format',type:'select',options:M.lists.docFormats},
       {key:'location',label:'File location / link',type:'text',maxLength:300,wide:true,hint:'Caya stores the record only. Enter where the file is kept (document system, shared folder or web link).'},
-      {key:'linkedRevision',label:'Linked equipment revision',type:'text',maxLength:20},
+      {key:'linkedRevision',label:'Linked asset revision',type:'text',maxLength:20},
       {key:'access',label:'Access control',type:'select',options:M.lists.access}
     ]}
   ],
@@ -338,7 +358,7 @@ M.inspections=new C.Entity({key:'caya-inspections',prefix:'INS',noun:'Inspection
 });
 M.inspForm=[{title:'Inspection',fields:M.inspections.cfg.sections[1].fields},M.inspections.cfg.sections[2]];
 
-/* ---------- screening: damage mechanisms assigned to equipment by the engineer ---------- */
+/* ---------- screening: damage mechanisms assigned to asset by the engineer ---------- */
 M.screening=new C.Entity({key:'caya-screening',prefix:'SCR',noun:'Screening Assignment',nameKey:'basis',
   sections:[
     {title:'Link',fields:[M.eqRef]},
@@ -366,7 +386,7 @@ function seedBase(){
   }
   if(C.readRaw('caya-services')===null){
     var w=f.filter(function(x){return String(x.name).toLowerCase()==='water';})[0];
-    C.writeRaw('caya-services',w?[{id:'SVC-001',name:'Quench Water',fluidId:w.id,unit:'LDPE',state:'Continuous',opTemp:85,opPressure:3.5,chloride:150,water:'Present',amine:'None',steam:'None',notes:'Sample record matching equipment 42-V-30001. H₂S and CO₂ are not reported.',status:'Active',revision:'01',updated:d}]:[]);
+    C.writeRaw('caya-services',w?[{id:'SVC-001',name:'Quench Water',fluidId:w.id,unit:'LDPE',state:'Continuous',opTemp:85,opPressure:3.5,chloride:150,water:'Present',amine:'None',steam:'None',notes:'Sample record matching asset 42-V-30001. H₂S and CO₂ are not reported.',status:'Active',revision:'01',updated:d}]:[]);
   }
 }
 M.init=function(){
