@@ -88,6 +88,13 @@ P.norm=function(x){
 P.load=function(){
   var self=this,raw=C.readRaw(this.key);
   if(raw===null&&this.cfg.seed){raw=this.cfg.seed();C.writeRaw(this.key,raw);}
+  if(raw&&this.cfg.migrate){
+    /* one-time safety copy of the untouched data before any structure migration */
+    try{var bk='caya-backup::'+this.key+'::'+(this.cfg.migrateVersion||'v2');if(localStorage.getItem(bk)===null&&localStorage.getItem(this.key)!==null)localStorage.setItem(bk,localStorage.getItem(this.key));}catch(e){}
+    var mg=this.cfg.migrate,changed=false;
+    raw=raw.map(function(x){if(!x||!x.id)return x;var y=mg(x);if(y!==x)changed=true;return y;});
+    if(changed)C.writeRaw(this.key,raw);
+  }
   this.items=(raw||[]).filter(function(x){return x&&x.id;}).map(function(x){return self.norm(x);}).sort(C.byId);
   return this;
 };
@@ -96,6 +103,7 @@ P.find=function(id){return this.items.filter(function(x){return x.id===id;})[0]|
 P.where=function(fn){return this.items.filter(fn);};
 P.errors=function(vals,id){
   var self=this,errs=[];
+  if(this.cfg.identity)errs=errs.concat(this.cfg.identity(vals,id,this.items)||[]);
   (this.cfg.unique||[]).forEach(function(k){
     if(!(k in vals)||C.isBlank(vals[k]))return;
     var v=String(vals[k]).toLowerCase();
@@ -104,6 +112,7 @@ P.errors=function(vals,id){
   return errs;
 };
 P.create=function(vals){
+  if(this.cfg.prepare)this.cfg.prepare(vals,null);
   var rec={id:C.nextId(this.cfg.prefix,this.items)},d=C.today();
   this.fields.forEach(function(f){var v=vals[f.key];rec[f.key]=v===undefined?(f.type==='table'?[]:null):v;});
   rec.status='Active';rec.revision='01';rec.updated=d;
@@ -126,7 +135,9 @@ P.changes=function(id,vals){
   return out;
 };
 P.update=function(id,vals,reason){
-  var rec=this.find(id),ch=this.changes(id,vals);
+  var rec=this.find(id);
+  if(this.cfg.prepare)this.cfg.prepare(vals,rec);
+  var ch=this.changes(id,vals);
   if(!ch.length)return null;
   var rev=C.bump(rec.revision),d=C.today();
   Object.keys(vals).forEach(function(k){rec[k]=vals[k];});
@@ -226,12 +237,12 @@ C.fieldHtml=function(f,value){
 };
 C.sectionsHtml=function(sections,rec){
   return sections.map(function(s){
-    return '<h4>'+C.esc(s.title)+'</h4>'+(s.note?'<p class="section-note">'+C.esc(s.note)+'</p>':'')+'<div class="modal-grid">'+s.fields.map(function(f){return C.fieldHtml(f,rec?rec[f.key]:null);}).join('')+'</div>';
+    return '<h4>'+C.esc(s.title)+'</h4>'+(s.note?'<p class="section-note">'+C.esc(s.note)+'</p>':'')+'<div class="modal-grid">'+s.fields.filter(function(f){return !f.hidden;}).map(function(f){return C.fieldHtml(f,rec?rec[f.key]:null);}).join('')+'</div>';
   }).join('');
 };
 C.collect=function(sections){
   var vals={},errs=[];
-  C.flat(sections).forEach(function(f){
+  C.flat(sections).filter(function(f){return !f.hidden;}).forEach(function(f){
     if(f.type==='table'){
       var ed=C.$('f-'+f.key),rows=[];
       if(ed)[].slice.call(ed.querySelectorAll('tbody tr')).forEach(function(tr){

@@ -35,14 +35,42 @@ function refOptions(ent,textFn){
 function refTextFn(ent,textFn){return function(v){var x=ent.find(v);return x?textFn(x):v+' (not found)';};}
 
 /* ---------- materials ---------- */
-M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',nameKey:'title',unique:['title'],
+/* Material identity: type + standard + grade + product form + heat treatment. IDs never change. */
+function matKey(v){return [v.family,v.standard,v.grade,v.productForm,v.heatTreatment].map(function(x){return String(x||'').trim().toLowerCase().replace(/\s+/g,' ');}).join('|');}
+function splitStandardGrade(s){
+  var t=String(s||'').trim().split(/\s+/),i=-1,k;
+  for(k=0;k<t.length;k++){if(/\d/.test(t[k])){i=k;break;}}
+  if(i<0||i===t.length-1)return {standard:String(s||'').trim()||null,grade:null};
+  return {standard:t.slice(0,i+1).join(' '),grade:t.slice(i+1).join(' ')};
+}
+M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',nameKey:'title',migrateVersion:'v2-identity',
+  migrate:function(x){
+    if('standard' in x)return x;
+    var y=Object.assign({},x),p=splitStandardGrade(x.standardGrade);
+    y.standard=p.standard;y.grade=p.grade;
+    y.history=(x.history||[]).slice();
+    y.history.unshift({revision:x.revision||'01',date:C.today(),note:'Structure update: Standard and Grade separated from the legacy text'+(p.grade?'.':'. Grade could not be read automatically: open the record and enter it.'),changes:[]});
+    return y;
+  },
+  identity:function(v,id,items){
+    if(!v.family||!v.standard||!v.grade||!v.productForm)return [];
+    var k=matKey(v),dup=items.filter(function(x){return x.id!==id&&matKey(x)===k;})[0];
+    return dup?['A material with the same type, standard, grade, product form and heat treatment already exists ('+dup.id+').']:[];
+  },
+  prepare:function(v,rec){
+    var r=Object.assign({},rec||{},v);
+    v.standardGrade=[r.standard,r.grade].filter(Boolean).join(' ')||(rec&&rec.standardGrade)||null;
+    if(C.isBlank(r.title))v.title=[r.family,v.standardGrade].filter(Boolean).join(' - ');
+  },
   sections:[
     {title:'Material identity',fields:[
-      {key:'title',label:'Material title',type:'text',required:true,maxLength:80,hint:'For example Carbon Steel or Austenitic SS.'},
-      {key:'standardGrade',label:'Standard / Grade',type:'text',required:true,maxLength:80,hint:'For example ASTM A516 Gr.70.'},
-      {key:'productForm',label:'Product form',type:'select',options:M.lists.forms},
-      {key:'family',label:'Material family',type:'select',options:M.lists.families},
-      {key:'heatTreatment',label:'Heat treatment / condition',type:'text',maxLength:80},
+      {key:'family',label:'Material type',type:'select',options:M.lists.families,required:true},
+      {key:'standard',label:'Material standard',type:'text',required:true,maxLength:60,hint:'For example ASTM A516.'},
+      {key:'grade',label:'Grade',type:'text',required:true,maxLength:60,hint:'For example Grade 70, Gr.B or TP316L.'},
+      {key:'productForm',label:'Product form',type:'select',options:M.lists.forms,required:true},
+      {key:'heatTreatment',label:'Heat treatment / condition',type:'text',maxLength:80,hint:'Optional. Enter it where it distinguishes the material.'},
+      {key:'title',label:'Description (optional)',type:'text',maxLength:80,hint:'Left empty, it is filled from type, standard and grade.'},
+      {key:'standardGrade',label:'Standard / Grade (combined)',type:'text',hidden:true},
       {key:'uns',label:'UNS',type:'text',maxLength:40},
       {key:'productSpec',label:'Product specification',type:'text',maxLength:80},
       {key:'thicknessRange',label:'Thickness range',type:'text',maxLength:80}
@@ -67,7 +95,7 @@ M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',name
     ]},
     {title:'Allowable stress vs. temperature',fields:[
       {key:'stressTable',label:'Allowable stress table',type:'table',hint:'Enter values from your licensed ASME Section II-D. Mark a row Controlled only after you have verified it against the source.',
-        cols:[{key:'temp',label:'Temperature',unit:'°C',type:'number'},{key:'stress',label:'Allowable stress',unit:'MPa',type:'number'},{key:'source',label:'Source',type:'text'},{key:'status',label:'Status',type:'select',options:['Controlled','Unverified']}]}
+        cols:[{key:'designCode',label:'Design code',type:'text'},{key:'edition',label:'Edition / year',type:'text'},{key:'temp',label:'Temperature',unit:'°C',type:'number'},{key:'stress',label:'Allowable stress',unit:'MPa',type:'number'},{key:'source',label:'Source',type:'text'},{key:'status',label:'Status',type:'select',options:['Controlled','Unverified']}]}
     ]},
     {title:'Source and notes',fields:[
       {key:'sourceDocument',label:'Source document',type:'text',maxLength:120,wide:true},
@@ -85,7 +113,28 @@ M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',name
     ];
   }
 });
-M.matText=function(x){return x.title+' ('+x.standardGrade+')';};
+M.matText=function(x){return (x.standard&&x.grade)?[x.family,x.standard+' '+x.grade,x.productForm].filter(Boolean).join(' | '):x.title+' ('+x.standardGrade+')';};
+/* Allowable stress for one material, design code, edition and temperature.
+   Only Controlled rows with a value and the same code and edition count. Between two rows: linear interpolation. No extrapolation, no assumed values. */
+M.allowableStress=function(matId,code,edition,tempC){
+  var m=M.materials.find(matId);
+  if(!m)return {ok:false,msg:'Material '+matId+' was not found in the Material Library.'};
+  if(!code||!edition||tempC===null||tempC===undefined||isNaN(tempC))return {ok:false,msg:'Design code, edition and design temperature are required to read the allowable stress.'};
+  var rows=(m.stressTable||[]).filter(function(r){
+    return r.status==='Controlled'&&r.stress!==null&&r.temp!==null&&String(r.designCode||'').toLowerCase()===String(code).toLowerCase()&&String(r.edition||'').toLowerCase()===String(edition).toLowerCase();
+  }).sort(function(a,b){return a.temp-b.temp;});
+  var none='No Controlled allowable stress for '+m.title+' ('+code+', '+edition+') at '+tempC+' °C. Enter and verify it in the Material Library.';
+  if(!rows.length)return {ok:false,msg:none};
+  var hit=rows.filter(function(r){return r.temp===tempC;})[0];
+  if(hit)return {ok:true,value:hit.stress,interpolated:false,source:hit.source};
+  for(var i=0;i<rows.length-1;i++){
+    if(tempC>rows[i].temp&&tempC<rows[i+1].temp){
+      var a=rows[i],b=rows[i+1];
+      return {ok:true,value:a.stress+(b.stress-a.stress)*(tempC-a.temp)/(b.temp-a.temp),interpolated:true,source:'Interpolated between '+a.temp+' and '+b.temp+' °C'};
+    }
+  }
+  return {ok:false,msg:none+' The temperature is outside the verified range ('+rows[0].temp+' to '+rows[rows.length-1].temp+' °C).'};
+};
 
 /* ---------- damage mechanisms ---------- */
 M.mechanisms=new C.Entity({key:'caya-mechanisms',prefix:'DMG',noun:'Damage Mechanism',nameKey:'name',unique:['name'],

@@ -19,23 +19,25 @@ var view=C.shell({active:'materials',title:'Materials Database'});
 
 var ctrl=C.crud({
   name:'mat',entity:M.materials,noun:'Material',sections:M.materials.cfg.sections,addLabel:'+ Add Material',
-  searchPlaceholder:'Search material, e.g. ASTM A516 Gr.70 / carbon steel...',emptyText:'No materials yet. Add the first material.',
-  title:function(r){return r.title+' | '+r.standardGrade;},
-  search:function(r){return [r.id,r.title,r.standardGrade,r.family,r.productForm,r.uns,r.notes].join(' ');},
+  searchPlaceholder:'Search type, standard, grade or form, e.g. A516 70 plate...',emptyText:'No materials yet. Add the first material.',
+  title:function(r){return [r.family,r.standard,r.grade,r.productForm].filter(Boolean).join(' | ')||r.title;},
+  search:function(r){return [r.id,r.title,r.family,r.standard,r.grade,r.standardGrade,r.productForm,r.heatTreatment,r.uns,r.notes].join(' ');},
   filters:[
-    {label:'All Families',options:function(){return C.uniq(M.lists.families.concat(M.materials.items.map(function(x){return x.family;})));},match:function(r,v){return r.family===v;}},
+    {label:'All Material Types',options:function(){return C.uniq(M.lists.families.concat(M.materials.items.map(function(x){return x.family;})));},match:function(r,v){return r.family===v;}},
+    {label:'All Standards',options:function(){return C.uniq(M.materials.items.map(function(x){return x.standard;}));},match:function(r,v){return r.standard===v;}},
+    {label:'All Grades',options:function(){return C.uniq(M.materials.items.map(function(x){return x.grade;}));},match:function(r,v){return r.grade===v;}},
     {label:'All Product Forms',options:function(){return C.uniq(M.lists.forms.concat(M.materials.items.map(function(x){return x.productForm;})));},match:function(r,v){return r.productForm===v;}}
   ],
   columns:[
-    {label:'Material Title',render:function(r){return '<strong>'+esc(r.title)+'</strong>';}},
-    {label:'Standard / Grade',render:function(r){return esc(r.standardGrade);}},
+    {label:'Material ID',render:function(r){return '<strong>'+esc(r.id)+'</strong>';}},
+    {label:'Material Type',render:function(r){return C.cell(M.materials.field('family'),r.family);}},
+    {label:'Standard',render:function(r){return C.cell(M.materials.field('standard'),r.standard);}},
+    {label:'Grade',render:function(r){return r.grade?esc(r.grade):'<span class="nr">Enter grade</span>';}},
     {label:'Product Form',render:function(r){return C.cell(M.materials.field('productForm'),r.productForm);}},
-    {label:'Material Family',render:function(r){return C.cell(M.materials.field('family'),r.family);}},
     {label:'Heat Treatment',render:function(r){return C.cell(M.materials.field('heatTreatment'),r.heatTreatment);}},
-    {label:'Temp Limit',render:function(r){
-      var range=(r.tempLimitMin!==null||r.tempLimitMax!==null)?((r.tempLimitMin!==null?r.tempLimitMin:'')+' to '+(r.tempLimitMax!==null?r.tempLimitMax:'')+' °C'):'';
-      var txt=[range,r.tempLimitSource].filter(Boolean).join(' / ');
-      return txt?esc(txt):'<span class="nr">Not reported</span>';}},
+    {label:'Allowable Stress',render:function(r){
+      var rows=r.stressTable||[],ok=rows.filter(function(x){return x.status==='Controlled'&&x.stress!==null&&x.designCode&&x.edition;}).length;
+      return rows.length?(ok?ok+' of '+rows.length+' Controlled':'<span class="nr">Unverified</span>'):'<span class="nr">Not entered</span>';}},
     {label:'Notes',render:function(r){return r.notes?'<div class="cell-wrap">'+esc(r.notes)+'</div>':'<span class="nr">—</span>';}}
   ],
   viewExtra:function(r){
