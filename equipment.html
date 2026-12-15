@@ -10,6 +10,7 @@
 <body>
 <script src="caya-core.js?v=10"></script>
 <script src="caya-models.js?v=10"></script>
+<script src="eq-components.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -105,7 +106,7 @@ function pairs(keys,rec){
 function tabsHtml(rec,tab){
   var nd=M.documents.items.filter(function(d){return d.equipmentId===rec.id&&active(d);}).length;
   var ni=M.inspections.items.filter(function(i){return i.equipmentId===rec.id&&active(i);}).length;
-  var t=[['general','General Information'],['process','Process / Design Conditions'],['documents','Documents ('+nd+')'],['inspection','Inspection ('+ni+')']];
+  var t=[['general','General Information'],['process','Process / Design Conditions'],['components','Components ('+CayaEqComp.count(rec.id)+')'],['documents','Documents ('+nd+')'],['inspection','Inspection ('+ni+')']];
   return '<nav class="tabs" aria-label="Equipment sections">'+t.map(function(x){return '<a class="tab'+(x[0]===tab?' active':'')+'" href="#'+esc(rec.id)+(x[0]==='general'?'':'/'+x[0])+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+esc(x[1])+'</a>';}).join('')+'</nav>';
 }
 function generalTab(rec){
@@ -169,7 +170,7 @@ function inspectionTab(rec){
 }
 function renderDetail(rec,tab){
   var cond=rec.condition,cls=cond==='In Service'?'green':(cond==='Inspection Due'?'amber':'grey');
-  var body=tab==='process'?processTab(rec):tab==='documents'?documentsTab(rec):tab==='inspection'?inspectionTab(rec):generalTab(rec);
+  var body=tab==='components'?CayaEqComp.html(rec):tab==='process'?processTab(rec):tab==='documents'?documentsTab(rec):tab==='inspection'?inspectionTab(rec):generalTab(rec);
   view.innerHTML='<a class="back-link" href="#">&larr; All equipment</a><div class="detail-head"><div><h2>'+esc(rec.tag)+' &nbsp;|&nbsp; '+esc(rec.name)+'</h2><p class="muted">Equipment profile is revision-controlled; current condition is a dashboard view.</p></div><div class="chips">'+
     (cond?'<span class="chip-pill '+cls+'">'+esc(cond)+'</span>':'')+'<span class="chip-pill">Rev. '+esc(rec.revision)+'</span>'+(rec.status==='Inactive'?'<span class="chip-pill grey">Inactive record</span>':'')+
     '<button class="secondary-btn" type="button" data-action="eq-toggle" data-id="'+esc(rec.id)+'">'+(rec.status==='Active'?'Deactivate':'Reactivate')+'</button></div></div>'+tabsHtml(rec,tab)+body;
@@ -181,7 +182,7 @@ function route(){
   if(!h){current=null;renderList();return;}
   var p=h.split('/'),rec=M.equipment.find(p[0]);
   if(!rec){current=null;renderList();C.notify('Equipment '+p[0]+' was not found.','err');return;}
-  var tab=['general','process','documents','inspection'].indexOf(p[1])>=0?p[1]:'general';
+  var tab=['general','process','components','documents','inspection'].indexOf(p[1])>=0?p[1]:'general';
   current={id:rec.id,tab:tab};
   renderDetail(rec,tab);
   window.scrollTo(0,0);
@@ -191,6 +192,7 @@ function refreshView(){
   else renderStats();
 }
 C.onAction=function(a,id){
+  if(a.indexOf('eqc-')===0){var cur=current&&M.equipment.find(current.id);if(cur&&CayaEqComp.action(a,id,cur))renderDetail(cur,'components');return;}
   var rec=M.equipment.find(id);
   if(a==='eq-edit-general')eq.openEdit(id,M.EQ_GENERAL);
   else if(a==='eq-edit-process')eq.openEdit(id,M.EQ_PROCESS);

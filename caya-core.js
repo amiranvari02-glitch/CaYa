@@ -4,7 +4,7 @@
 var C={};
 window.CayaCore=C;
 
-C.KEYS=['caya-fluids','caya-services','caya-materials','caya-mechanisms','caya-methods','caya-equipment','caya-documents','caya-inspections','caya-screening','caya-references'];
+C.KEYS=['caya-fluids','caya-services','caya-materials','caya-mechanisms','caya-methods','caya-equipment','caya-documents','caya-inspections','caya-screening','caya-references','caya-eqcomponents'];
 C.controllers=[];
 
 /* ---------- small utilities ---------- */
