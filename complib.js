@@ -27,6 +27,9 @@ function seed(){
   }
 }
 seed();
+/* which asset sub-types a type applies to (empty = all sub-types of its asset types); added to libraries stored earlier */
+var SUB={'CT-002':['Vessel','Tower / Column','Exchanger','Reactor'],'CT-008':['Vessel','Tower / Column','Exchanger','Reactor','Tank'],'CT-030':['Exchanger'],'CT-031':['Exchanger'],'CT-022':['Exchanger'],'CT-021':['Exchanger'],'CT-010':['Tank'],'CT-011':['Tank']};
+(function(){var ts=read(TK),ch=false;ts.forEach(function(t){if(!('subTypes' in t)){t.subTypes=SUB[t.id]||[];ch=true;}});if(ch)C.writeRaw(TK,ts);})();
 function types(){return read(TK)||[];}
 function methods(){return read(MK)||[];}
 window.CayaLib={
@@ -34,7 +37,7 @@ window.CayaLib={
   saveTypes:function(a){C.writeRaw(TK,a);},saveMethods:function(a){C.writeRaw(MK,a);},
   type:function(id){return types().filter(function(x){return x.id===id;})[0];},
   /* types offered for an asset type: driven by the library data only */
-  typesFor:function(assetClass,includeInactive){return types().filter(function(t){return (includeInactive||t.status==='Active')&&t.assetClasses.indexOf(assetClass)>=0;});},
+  typesFor:function(assetClass,subType,includeInactive){return types().filter(function(t){return (includeInactive||t.status==='Active')&&t.assetClasses.indexOf(assetClass)>=0&&(!t.subTypes||!t.subTypes.length||!subType||t.subTypes.indexOf(subType)>=0);});},
   /* methods for a type and optional configuration, limited to the design codes registered on the asset */
   methodsFor:function(typeId,config,codes){
     return methods().filter(function(m){

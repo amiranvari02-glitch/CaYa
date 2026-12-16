@@ -44,6 +44,7 @@ function typeForm(t){
   return '<div class="cl-form" id="tf"><label>Component name *<input id="tf-name" value="'+h(t&&t.name)+'"></label><label>Category<input id="tf-cat" value="'+h(t&&t.category)+'"></label>'+
   '<div class="cl-wide cl-chk"><label>Applicable asset types *</label>'+cl.map(function(c){return '<label><input type="checkbox" value="'+c+'"'+(t&&t.assetClasses.indexOf(c)>=0?' checked':'')+'> '+c+'</label>';}).join('')+'</div>'+
   '<label class="cl-wide">Configurations (comma separated, optional)<input id="tf-cfg" value="'+h(t&&t.configs.join(', '))+'"></label>'+
+  '<label class="cl-wide">Applicable asset sub-types (comma separated, empty = all sub-types of the selected asset types)<input id="tf-sub" value="'+h(t&&(t.subTypes||[]).join(', '))+'"></label>'+
   '<div class="cl-wide"><button type="button" class="primary-btn" data-action="tsave" data-id="'+(t?t.id:'')+'">Save</button> <button type="button" class="secondary-btn" data-action="fcancel">Cancel</button> <span class="cl-err" id="ferr"></span></div></div>';
 }
 function methodForm(m,t){
@@ -88,15 +89,16 @@ C.onAction=function(a,id){
   else if(a==='mtog'){m.status=m.status==='Active'?'Inactive':'Active';L.saveMethods(ms);open=m.typeId;}
   else if(a==='tsave'){
     var name=C.$('tf-name').value.trim(),cls=checked('tf'),cfg=C.$('tf-cfg').value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+    var subs=C.$('tf-sub').value.split(',').map(function(x){return x.trim();}).filter(Boolean);
     if(!name)return fail('Name is required.');
     if(!cls.length)return fail('Select at least one asset type.');
     if(types.some(function(x){return x.id!==id&&x.name.toLowerCase()===name.toLowerCase();}))return fail('A component type with this name exists.');
     if(t){
       var used=ms.filter(function(x){return x.typeId===t.id&&x.config&&cfg.indexOf(x.config)<0;})[0];
       if(used)return fail('Configuration "'+used.config+'" is used by '+used.id+'. Deactivate that method first.');
-      t.name=name;t.category=C.$('tf-cat').value.trim();t.assetClasses=cls;t.configs=cfg;t.revision=C.bump(t.revision);open=t.id;
+      t.name=name;t.category=C.$('tf-cat').value.trim();t.assetClasses=cls;t.configs=cfg;t.subTypes=subs;t.revision=C.bump(t.revision);open=t.id;
     }else{
-      var n=C.nextId('CT',types);types.push({id:n,name:name,category:C.$('tf-cat').value.trim(),assetClasses:cls,configs:cfg,status:'Active',revision:'01',history:[]});open=n;
+      var n=C.nextId('CT',types);types.push({id:n,name:name,category:C.$('tf-cat').value.trim(),assetClasses:cls,configs:cfg,subTypes:subs,status:'Active',revision:'01',history:[]});open=n;
     }
     L.saveTypes(types);form=null;
   }

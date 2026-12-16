@@ -98,7 +98,7 @@ M.materials=new C.Entity({key:'caya-materials',prefix:'MAT',noun:'Material',name
     ]},
     {title:'Allowable stress vs. temperature',fields:[
       {key:'stressTable',label:'Allowable stress table',type:'table',hint:'Enter values from your licensed ASME Section II-D. Mark a row Controlled only after you have verified it against the source.',
-        cols:[{key:'designCode',label:'Design code',type:'text'},{key:'edition',label:'Edition / year',type:'text'},{key:'temp',label:'Temperature',unit:'°C',type:'number'},{key:'stress',label:'Allowable stress',unit:'MPa',type:'number'},{key:'source',label:'Source',type:'text'},{key:'status',label:'Status',type:'select',options:['Controlled','Unverified']}]}
+        cols:[{key:'designCode',label:'Design code',type:'select',options:M.lists.designCodes},{key:'edition',label:'Edition / year',type:'text'},{key:'temp',label:'Temperature',unit:'°C',type:'number'},{key:'stress',label:'Allowable stress',unit:'MPa',type:'number'},{key:'source',label:'Source',type:'text'},{key:'status',label:'Status',type:'select',options:['Controlled','Unverified']}]}
     ]},
     {title:'Source and notes',fields:[
       {key:'sourceDocument',label:'Source document',type:'text',maxLength:120,wide:true},

@@ -10,124 +10,187 @@
 <body>
 <script src="caya-core.js?v=10"></script>
 <script src="caya-models.js?v=10"></script>
+<script src="complib.js?v=1"></script>
 <script>
-/* Asset components: design data, required thickness, thickness readings, remaining life.
-   Units: bar(g) in, MPa for stress, mm. Formulas match the Component Library IDs shown. */
+/* Asset components: instances of Component Library types on one asset. Type, configuration, design code and method come from the library;
+   material and allowable stress come from the Material Library. Scope: required minimum thickness only.
+   Thickness readings are NOT stored here (separate entity, see caya-thickness). */
 (function(){
 'use strict';
-var C=CayaCore,esc=C.esc,KEY='caya-eqcomponents',open=null,msg='';
-var TYPES={shell:{n:'Cylindrical shell',calc:'CALC-001',code:'ASME VIII-1 UG-27'},ellip:{n:'2:1 Elliptical head',calc:'CALC-005',code:'ASME VIII-1 UG-32'},
-  hemi:{n:'Hemispherical head',calc:'CALC-007',code:'ASME VIII-1 UG-32'},pipe:{n:'Straight pipe',calc:'CALC-024',code:'ASME B31.3 304.1.2'}};
-var FIELDS=[['tag','Component tag *','text'],['type','Type *','type'],['material','Material','text'],['P','Design pressure incl. static head, barg (blank = asset)','num'],
-  ['D','Diameter, mm: inside for vessel, OUTSIDE for pipe *','num'],['S','Allowable stress S at design temp., MPa *','num'],['E','Joint / quality factor E *','num'],
-  ['W','Weld strength factor W (pipe)','num'],['Y','Coefficient Y (pipe)','num'],['tnom','Nominal thickness, mm *','num'],['ca','Corrosion allowance, mm','num'],
-  ['tstruct','Structural minimum thickness, mm','num'],['cls','Piping class (API 570, pipe only)','cls']];
+var C=CayaCore,M=CayaModels,L=window.CayaLib,esc=C.esc,KEY='caya-eqcomponents',draft=null,msg='',eqNow=null;
+var X=Math.exp,cosd=function(a){return Math.cos(a*Math.PI/180);};
+function inp(k,l,u,d,o){return {k:k,l:l,u:u,d:d,o:o};}
+var D_IN=inp('D','Inside diameter (new condition)','mm');
+/* calculation engines: inputs beyond P, T, S, nominal thickness and corrosion allowance; f returns pressure thickness t without corrosion allowance */
+var ENG={
+ shell_div1:{E:1,i:[D_IN],f:function(v){var R=v.D/2+v.CA,n=v.S*v.E-0.6*v.P,t=v.P*R/n;return {n:n,t:t,w:(v.P>0.385*v.S*v.E||t>R/2)?'Outside the UG-27 thin-wall limits.':''};}},
+ shell_div2:{E:1,i:[D_IN],f:function(v){var n=v.S*v.E;return {n:n,t:(v.D+2*v.CA)/2*(X(v.P/n)-1),w:''};}},
+ ellip_div1:{E:1,i:[D_IN],f:function(v){var n=2*v.S*v.E-0.2*v.P;return {n:n,t:v.P*(v.D+2*v.CA)/n,w:''};}},
+ hemi_div1:{E:1,i:[D_IN],f:function(v){var R=v.D/2+v.CA,n=2*v.S*v.E-0.2*v.P,t=v.P*R/n;return {n:n,t:t,w:(v.P>0.665*v.S*v.E)?'Outside the UG-32 limit for hemispherical heads.':''};}},
+ hemi_div2:{E:1,i:[D_IN],f:function(v){var n=v.S*v.E;return {n:n,t:(v.D+2*v.CA)/2*(X(0.5*v.P/n)-1),w:''};}},
+ tori_div1:{E:1,i:[inp('L','Inside crown radius L (new condition)','mm')],f:function(v){var n=v.S*v.E-0.1*v.P;return {n:n,t:0.885*v.P*(v.L+v.CA)/n,w:'Valid for knuckle radius = 6% of L only.'};}},
+ cone_div1:{E:1,i:[D_IN,inp('alpha','Half apex angle','deg')],f:function(v){var n=2*cosd(v.alpha)*(v.S*v.E-0.6*v.P);return {n:n,t:v.P*(v.D+2*v.CA)/n,w:v.alpha>30?'Half apex angle above 30°: special analysis is required.':''};}},
+ cone_div2:{E:1,i:[D_IN,inp('alpha','Half apex angle','deg')],f:function(v){var n=v.S*v.E;return {n:n,t:(v.D+2*v.CA)/(2*cosd(v.alpha))*(X(v.P/n)-1),w:v.alpha>60?'Half apex angle above 60°.':''};}},
+ flat_div1:{E:1,i:[inp('d','Diameter or span d','mm'),inp('C','Attachment factor C','-')],f:function(v){var n=v.S*v.E;return {n:n,t:v.d*Math.sqrt(v.C*v.P/n),w:''};}},
+ tank_api650:{E:0,i:[inp('D','Nominal tank diameter','m'),inp('H','Design liquid level','m'),inp('G','Design specific gravity','-',1)],f:function(v){return {n:v.S,t:4.9*v.D*(v.H-0.3)*v.G/v.S,w:'Design condition only. The hydrostatic test condition is not checked.'};}},
+ pipe_b313:{E:1,i:[inp('D','Outside diameter','mm'),inp('W','Weld strength reduction factor W','-',1),inp('Y','Coefficient Y','-',0.4)],f:function(v){var n=2*(v.S*v.E*v.W+v.P*v.Y),t=v.P*v.D/n;return {n:n,t:t,w:t>=v.D/6?'t is not below D/6: the B31.3 304.1.2 equation does not apply.':''};}},
+ elbow_b313:{E:1,i:[inp('D','Outside diameter','mm'),inp('W','Weld strength reduction factor W','-',1),inp('Y','Coefficient Y','-',0.4),inp('R1','Bend radius','mm'),inp('loc','Location','', 'intrados',['intrados','extrados'])],f:function(v){
+  var q=v.R1/v.D,I=v.loc==='extrados'?(4*q+1)/(4*q+2):(4*q-1)/(4*q-2),n=2*(v.S*v.E*v.W/I+v.P*v.Y);return {n:n,t:v.P*v.D/n,w:''};}}
+};
 function all(){return C.readRaw(KEY)||[];}
-function save(list){C.writeRaw(KEY,list);}
-function of(eqId){return all().filter(function(x){return x.equipmentId===eqId&&x.status!=='Inactive';});}
-function f2(n){return n===null||!isFinite(n)?'—':n.toFixed(2);}
-function yrs(a,b){return (new Date(b)-new Date(a))/31557600000;}
-
-function calc(c,eq){
-  var P=(c.P!==null?c.P:Number(eq.designPressure))*0.1,S=c.S,E=c.E,D=c.D,ca=c.ca||0,t,w='',den,R=D/2+ca;
-  if(!(P>0))return {err:'Design pressure is missing: set it on the component or in Process / Design Conditions.'};
-  if(c.type==='shell'){den=S*E-0.6*P;t=P*R/den;if(P>0.385*S*E||t>R/2)w='Outside UG-27 thin-wall limits.';}
-  else if(c.type==='ellip'){den=2*S*E-0.2*P;t=P*(D+2*ca)/den;}
-  else if(c.type==='hemi'){den=2*S*E-0.2*P;t=P*R/den;if(P>0.665*S*E||t>0.356*R)w='Outside thin-wall limits.';}
-  else{den=2*(S*E*c.W+P*c.Y);t=P*D/den;if(t>=D/6)w='t ≥ D/6: B31.3 304.1.2 formula does not apply.';}
-  if(!(den>0))return {err:'Check S, E and pressure: the formula has no valid result.'};
-  var req=Math.max(t,c.tstruct||0,c.type==='pipe'?0:1.5);
-  return {P:P,t:t,req:req,warn:w};
+function save(a){C.writeRaw(KEY,a);}
+/* earlier version of this tab: convert once, move its readings to caya-thickness, keep unreadable values in legacy */
+(function(){
+  var a=all(),ch=false,TYPE={shell:['CT-001',null],ellip:['CT-002','Ellipsoidal (2:1)'],hemi:['CT-002','Hemispherical'],pipe:['CT-013',null]};
+  a=a.map(function(c){
+    if(c.typeId||!c.type)return c;ch=true;
+    var rd=C.readRaw('caya-thickness')||[];
+    (c.readings||[]).forEach(function(r){rd.push({id:'TH-'+(rd.length+1),componentId:c.id,assetId:c.equipmentId,cml:r.cml,date:r.date,t:r.t});});
+    if(c.readings&&c.readings.length)C.writeRaw('caya-thickness',rd);
+    var T=TYPE[c.type]||[null,null];
+    return {id:c.id,equipmentId:c.equipmentId,name:c.tag,typeId:T[0],config:T[1],designCode:null,methodId:null,materialId:null,tnom:c.tnom,ca:c.ca||0,inputs:{E:c.E,D:c.D,W:c.W,Y:c.Y},pOv:c.P,tOv:null,calc:null,status:c.status||'Active',revision:c.revision||'01',
+      history:(c.history||[]),legacy:{materialText:c.material||null,S:c.S,type:c.type,note:'Converted from the earlier Components tab. Select the type, design code, method and material.'}};
+  });
+  if(ch)save(a);
+})();
+function mine(eqId){return all().filter(function(c){return c.equipmentId===eqId&&c.status!=='Inactive';});}
+function f2(n){return n===null||n===undefined||!isFinite(n)?'—':(Math.abs(n)<1?n.toFixed(3):n.toFixed(2));}
+function codesOf(eq){
+  var r=[];if(eq.designCode)r.push({code:eq.designCode,edition:eq.designCodeEdition||''});
+  (eq.additionalCodes||[]).forEach(function(a){if(a.code)r.push({code:a.code,edition:a.edition||''});});return r;
 }
-function mawp(c,ta){
-  var loss=Math.max(0,c.tnom-ta),R=c.D/2+loss,SE=c.S*c.E;
-  if(c.type==='shell')return 10*SE*ta/(R+0.6*ta);
-  if(c.type==='ellip')return 10*2*SE*ta/(c.D+2*loss+0.2*ta);
-  if(c.type==='hemi')return 10*2*SE*ta/(R+0.2*ta);
-  return 10*2*SE*c.W*ta/(c.D-2*ta*c.Y);
-}
-function cmls(c,req){
-  var g={};c.readings.forEach(function(r){(g[r.cml]=g[r.cml]||[]).push(r);});
-  return Object.keys(g).map(function(k){
-    var a=g[k].sort(function(x,y){return x.date<y.date?-1:1;}),last=a[a.length-1],cr=null,st=null,lt=null;
-    if(a.length>1){
-      var prev=a[a.length-2];
-      st=(prev.t-last.t)/yrs(prev.date,last.date);lt=(a[0].t-last.t)/yrs(a[0].date,last.date);cr=Math.max(st,lt,0);
-    }
-    var rl=cr>0?(last.t-req)/cr:null,max=c.type==='pipe'&&c.cls==='1'?5:10;
-    var iv=last.t<req?0:rl===null?max:c.type!=='pipe'&&rl<4?Math.min(rl,2):Math.min(rl/2,max);
-    var d=new Date(last.date);d.setMonth(d.getMonth()+Math.floor(iv*12));
-    return {cml:k,last:last,st:st,lt:lt,cr:cr,rl:rl,next:d.toISOString().slice(0,10),low:last.t<req};
+function typeList(eq){
+  var codes=codesOf(eq).map(function(c){return c.code;}),ms=L.methods();
+  return L.typesFor(eq.assetClass,eq.equipmentType).filter(function(t){
+    var mt=ms.filter(function(m){return m.typeId===t.id&&m.status==='Active';});
+    return !codes.length||!mt.length||mt.some(function(m){return m.codes.some(function(c){return codes.indexOf(c)>=0;});});
   });
 }
-function results(c,eq){
-  var r=calc(c,eq);
-  if(r.err)return '<p class="eqc-bad">'+esc(r.err)+'</p>';
-  var T=TYPES[c.type],m=cmls(c,r.req),rev=false;
-  try{rev=!!(JSON.parse(localStorage.getItem('caya_calc_revisions'))||{})[T.calc];}catch(e){}
-  var gov=m.slice().sort(function(a,b){return (b.low-a.low)||(a.next<b.next?-1:1);})[0];
-  return '<p><strong>t calculated = '+f2(r.t)+' mm · t required = '+f2(r.req)+' mm</strong> <span class="muted">('+T.calc+', '+T.code+', P = '+f2(r.P*10)+' barg)</span><br><span class="muted">t required = larger of pressure, structural and code minimum. Corrosion allowance is not added: it is the margin being consumed.</span></p>'+
-  (r.warn?'<p class="eqc-bad">'+esc(r.warn)+'</p>':'')+(rev?'<p class="eqc-bad">The library has your own revision of '+T.calc+'. This calculation still uses the built-in formula.</p>':'')+
-  (gov?'<p class="'+(gov.low?'eqc-bad':'')+'"><strong>Governing CML '+esc(gov.cml)+':</strong> '+(gov.low?'BELOW required thickness. Evaluate now (repair or FFS, API 579).':'remaining life '+(gov.rl===null?'not determined (no measurable rate)':f2(gov.rl)+' years')+', suggested next thickness inspection by '+gov.next+'.')+'<br>MAWP at measured thickness: '+f2(mawp(c,gov.last.t))+' barg</p>':'')+
-  (m.length?'<div class="table-wrap"><table class="data-table"><thead><tr><th>CML</th><th>Last date</th><th>t actual</th><th>CR short</th><th>CR long</th><th>RL, years</th></tr></thead><tbody>'+m.map(function(x){return '<tr><td>'+esc(x.cml)+'</td><td>'+x.last.date+'</td><td>'+f2(x.last.t)+'</td><td>'+f2(x.st)+'</td><td>'+f2(x.lt)+'</td><td>'+f2(x.rl)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="nr">No thickness readings yet.</p>');
+function codeList(eq,typeId,config){
+  var reg=codesOf(eq).map(function(c){return c.code;}),out=[];
+  L.methods().forEach(function(m){if(m.typeId===typeId&&m.status==='Active'&&(!m.config||m.config===config))m.codes.forEach(function(c){if(reg.indexOf(c)>=0&&out.indexOf(c)<0)out.push(c);});});
+  return out;
 }
-function form(c){
-  return '<div class="eqc-form">'+FIELDS.map(function(f){
-    var v=c?c[f[0]]:({E:1,W:1,Y:0.4,cls:'2'})[f[0]],i;
-    if(f[2]==='type')i='<select id="eqc-type">'+Object.keys(TYPES).map(function(k){return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+TYPES[k].n+'</option>';}).join('')+'</select>';
-    else if(f[2]==='cls')i='<select id="eqc-cls">'+['1','2','3'].map(function(k){return '<option'+(k===v?' selected':'')+'>'+k+'</option>';}).join('')+'</select>';
-    else i='<input id="eqc-'+f[0]+'" type="'+(f[2]==='num'?'number':'text')+'" step="any" value="'+esc(v===null||v===undefined?'':v)+'">';
-    return '<label>'+f[1]+i+'</label>';
-  }).join('')+'<button type="button" class="primary-btn" data-action="eqc-save" data-id="'+(c?c.id:'')+'">Save component</button> <button type="button" class="secondary-btn" data-action="eqc-cancel">Cancel</button></div>';
+function num(x){return x===''||x===null||x===undefined?null:Number(x);}
+/* required minimum thickness with full traceability; never uses an assumed stress */
+function compute(c,eq){
+  var m=L.methods().filter(function(x){return x.id===c.methodId;})[0];
+  if(!m)return {state:'none',msg:'No calculation method selected.'};
+  var e=ENG[m.engine];
+  if(!e)return {state:'none',msg:'Method '+m.id+' is reference only: no calculation engine is available yet.'};
+  var P=c.pOv!==null&&c.pOv!==undefined?num(c.pOv):num(eq.designPressure),T=c.tOv!==null&&c.tOv!==undefined?num(c.tOv):num(eq.designTemp);
+  if(!(P>0))return {state:'err',msg:'Design pressure is missing: enter it on the asset (Process / Design Conditions) or override it here.'};
+  if(T===null||isNaN(T))return {state:'err',msg:'Design temperature is missing: enter it on the asset or override it here.'};
+  var ed=(codesOf(eq).filter(function(x){return x.code===c.designCode;})[0]||{}).edition;
+  if(!c.materialId)return {state:'err',msg:'Select a material from the Material Library.'};
+  var st=M.allowableStress(c.materialId,c.designCode,ed,T);
+  if(!st.ok)return {state:'err',msg:st.msg+(ed?'':' The asset has no edition registered for '+c.designCode+'.')};
+  var v={P:P/10,S:st.value,CA:c.ca||0,E:e.E?num(c.inputs.E):1};
+  if(e.E&&!(v.E>0&&v.E<=1))return {state:'err',msg:'Joint efficiency E must be above 0 and not above 1.'};
+  var bad=null;e.i.forEach(function(f){var x=f.o?c.inputs[f.k]:num(c.inputs[f.k]);if(!f.o&&!(x>0)&&f.k!=='alpha'||(f.k==='alpha'&&!(x>0)))bad=bad||f.l;v[f.k]=x;});
+  if(bad)return {state:'err',msg:'Enter a value above zero for: '+bad+'.'};
+  var r=e.f(v);
+  if(!(r.n>0)||!(r.t>=0)||!isFinite(r.t))return {state:'err',msg:'The formula has no valid result for these inputs: check pressure, stress and joint efficiency.'};
+  var treq=r.t+v.CA;
+  return {state:'ok',P:P,T:T,S:st.value,sNote:st.interpolated?'interpolated, '+st.source:'Controlled'+(st.source?', '+st.source:''),t:r.t,treq:treq,margin:c.tnom-treq,warn:r.w,
+    trace:{date:C.today(),methodId:m.id,methodRev:m.revision,engine:m.engine,codeRef:m.codeRef,formula:m.formula,edition:ed}};
+}
+function ctx(c){var t=L.type(c.typeId);return t?t.name+(c.config?' — '+c.config:''):'(type removed from the library)';}
+function resultHtml(c,eq){
+  var r=compute(c,eq);
+  if(r.state!=='ok')return '<p class="'+(r.state==='err'?'eqc-bad':'muted')+'">'+esc(r.msg)+'</p>';
+  var m=L.methods().filter(function(x){return x.id===c.methodId;})[0],stale=m&&c.calc&&c.calc.methodRev!==undefined&&c.calc.methodRev!==m.revision;
+  return '<p><strong>Required thickness (pressure) = '+f2(r.t)+' mm · with corrosion allowance = '+f2(r.treq)+' mm</strong><br>Nominal '+f2(c.tnom)+' mm → '+(r.margin<0?'<span class="eqc-bad">BELOW required by '+f2(-r.margin)+' mm</span>':'margin '+f2(r.margin)+' mm')+'</p>'+
+  (r.warn?'<p class="eqc-bad">'+esc(r.warn)+'</p>':'')+(stale?'<p class="eqc-bad">The library method was revised after this calculation was saved. Open Edit and save to recalculate.</p>':'')+
+  '<div class="muted">'+esc(r.trace.methodId)+' Rev '+r.trace.methodRev+' | '+esc(r.trace.codeRef)+' | '+esc(c.designCode)+' '+esc(r.trace.edition||'')+'<br>'+esc(r.trace.formula)+'<br>P = '+f2(r.P)+' MPa ('+(c.pOv!==null&&c.pOv!==undefined?'overridden':'inherited from asset')+'), T = '+f2(r.T)+' °C ('+(c.tOv!==null&&c.tOv!==undefined?'overridden':'inherited from asset')+'), S = '+f2(r.S)+' MPa ('+esc(r.sNote)+')</div>';
+}
+function sel(id,label,opts,val,blank){return '<label>'+label+'<select id="eqc-'+id+'"><option value="">'+(blank||'Select')+'</option>'+opts.map(function(o){var v=o.v===undefined?o:o.v,t=o.t===undefined?o:o.t;return '<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(t)+'</option>';}).join('')+'</select></label>';}
+function field(id,label,val,type,extra){return '<label>'+label+'<input id="eqc-'+id+'" type="'+(type||'text')+'" step="any" value="'+esc(val===null||val===undefined?'':val)+'" '+(extra||'')+'></label>';}
+function form(eq){
+  var d=draft,t=d.typeId?L.type(d.typeId):null,ty=typeList(eq),h='';
+  if(d.typeId&&!ty.some(function(x){return x.id===d.typeId;})&&t)ty=ty.concat([t]);
+  h+=field('name','Component name / tag *',d.name)+sel('typeId','Component type *',ty.map(function(x){return {v:x.id,t:x.name};}),d.typeId);
+  if(t&&t.configs.length)h+=sel('config','Configuration *',t.configs,d.config);
+  var cl=d.typeId&&(!t.configs.length||d.config)?codeList(eq,d.typeId,d.config):[];
+  if(d.typeId&&(!t.configs.length||d.config)){
+    h+=cl.length?sel('designCode','Design code *',cl,d.designCode):'<p class="eqc-bad cl-wide">No library method matches the design codes registered on this asset. Register the code in General Information, or add a method in the Component Library.</p>';
+    var ms=d.designCode?L.methodsFor(d.typeId,d.config,[d.designCode]):[];
+    if(ms.length===1&&!d.methodId)d.methodId=ms[0].id;
+    if(ms.length)h+=sel('methodId','Calculation method *',ms.map(function(m){return {v:m.id,t:m.id+' · '+m.name+' · '+m.codeRef+(m.engine?'':' (reference only)')};}),d.methodId);
+  }
+  var m=d.methodId?L.methods().filter(function(x){return x.id===d.methodId;})[0]:null,e=m&&ENG[m.engine];
+  h+=sel('materialId','Material (Material Library) *',M.materials.items.filter(function(x){return x.status==='Active'||x.id===d.materialId;}).map(function(x){return {v:x.id,t:x.id+' · '+M.matText(x)};}),d.materialId);
+  var pInh=num(eq.designPressure),tInh=num(eq.designTemp);
+  h+='<label>Design pressure, barg <span class="muted">'+(d.pOvOn?'overridden':'inherited from asset')+'</span><input id="eqc-pv" type="number" step="any" value="'+esc(d.pOvOn?d.pOv:(pInh===null?'':pInh))+'"'+(d.pOvOn?'':' disabled')+'></label><label><input type="checkbox" id="eqc-pOn"'+(d.pOvOn?' checked':'')+'> Override pressure</label>';
+  h+='<label>Design temperature, °C <span class="muted">'+(d.tOvOn?'overridden':'inherited from asset')+'</span><input id="eqc-tv" type="number" step="any" value="'+esc(d.tOvOn?d.tOv:(tInh===null?'':tInh))+'"'+(d.tOvOn?'':' disabled')+'></label><label><input type="checkbox" id="eqc-tOn"'+(d.tOvOn?' checked':'')+'> Override temperature</label>';
+  h+=field('tnom','Nominal thickness, mm *',d.tnom,'number')+field('ca','Corrosion allowance, mm',d.ca,'number');
+  if(e){
+    if(e.E)h+=field('in-E','Joint efficiency E *',d.inputs.E,'number');
+    e.i.forEach(function(f){h+=f.o?sel('in-'+f.k,f.l+' *',f.o,d.inputs[f.k]===undefined?f.d:d.inputs[f.k]):field('in-'+f.k,f.l+(f.u?', '+f.u:'')+' *',d.inputs[f.k]===undefined?f.d:d.inputs[f.k],'number');});
+  }
+  return '<div class="eqc-form">'+h+'<div><button type="button" class="primary-btn" data-action="eqc-save" data-id="'+(d.id||'')+'">Save component</button> <button type="button" class="secondary-btn" data-action="eqc-cancel">Cancel</button></div></div>'+(m&&!e?'<p class="muted">This method is reference only: the component is registered without a calculation.</p>':'');
 }
 function html(eq){
-  var list=of(eq.id);
-  return '<style>.eqc-card{border:1px solid #8884;border-radius:8px;padding:14px;margin:12px 0}.eqc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:end}.eqc-form label{font-size:12px;font-weight:700}.eqc-form input,.eqc-form select{display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px}.eqc-bad{color:#b00020;font-weight:700}.eqc-read{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.eqc-read input{padding:7px}</style>'+
-  '<p class="eqc-bad">'+esc(msg)+'</p>'+(open==='new'?'<div class="eqc-card">'+form(null)+'</div>':'<button type="button" class="primary-btn" data-action="eqc-new">+ Add Component</button>')+
+  eqNow=eq;
+  var list=mine(eq.id),head=!eq.assetClass?'<p class="eqc-bad">Select the Asset type in General Information first: the available components depend on it.</p>':(!codesOf(eq).length?'<p class="muted">No design code is registered on this asset. All components of the asset type are offered, and no method can be matched to a code.</p>':'');
+  return '<style>.eqc-card{border:1px solid #8884;border-radius:8px;padding:14px;margin:12px 0}.eqc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;align-items:end}.eqc-form label{font-size:12px;font-weight:700}.eqc-form input[type=text],.eqc-form input[type=number],.eqc-form select{display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px}.eqc-bad{color:#b00020;font-weight:700}.cl-wide{grid-column:1/-1}</style><div id="eqc-root">'+inner(eq,list,head)+'</div>';
+}
+function inner(eq,list,head){
+  list=list||mine(eq.id);if(head===undefined)head='';
+  return head+'<p class="eqc-bad">'+esc(msg)+'</p>'+(draft&&!draft.id?'<div class="eqc-card">'+form(eq)+'</div>':'<button type="button" class="primary-btn" data-action="eqc-new">+ Add Component</button>')+
   list.map(function(c){
-    var h='<div class="eqc-card"><h3>'+esc(c.tag)+' — '+TYPES[c.type].n+'</h3><p class="muted">'+esc(c.material||'Material not reported')+' | D = '+c.D+' mm | S = '+c.S+' MPa | E = '+c.E+' | t nom = '+c.tnom+' mm | Rev. '+c.revision+'</p>';
-    if(open===c.id)return h+form(c)+'</div>';
-    return h+results(c,eq)+'<div class="eqc-read"><input id="cml-'+c.id+'" placeholder="CML ID"><input id="dt-'+c.id+'" type="date"><input id="th-'+c.id+'" type="number" step="any" placeholder="Thickness, mm"><button type="button" class="secondary-btn" data-action="eqc-read" data-id="'+c.id+'">Add reading</button></div>'+
-      (c.readings.length?'<details><summary>All readings</summary>'+c.readings.map(function(r,i){return '<div>'+esc(r.cml)+' · '+r.date+' · '+r.t+' mm <button type="button" class="link-btn" data-action="eqc-unread" data-id="'+c.id+':'+i+'">Remove</button></div>';}).join('')+'</details>':'')+
-      '<button type="button" class="link-btn" data-action="eqc-edit" data-id="'+c.id+'">Edit design data</button> <button type="button" class="link-btn" data-action="eqc-del" data-id="'+c.id+'">Delete</button></div>';
+    if(draft&&draft.id===c.id)return '<div class="eqc-card"><h3>'+esc(c.name)+'</h3>'+form(eq)+'</div>';
+    var mat=c.materialId?M.materials.find(c.materialId):null;
+    return '<div class="eqc-card"><h3>'+esc(c.name)+' — '+esc(ctx(c))+'</h3><p class="muted">'+(c.designCode?esc(c.designCode):'No design code')+' | '+(mat?esc(M.matText(mat)):'<span class="eqc-bad">Material not selected</span>')+' | t nom = '+f2(c.tnom)+' mm | CA = '+f2(c.ca)+' mm | Rev. '+c.revision+'</p>'+
+      (c.legacy?'<p class="eqc-bad">'+esc(c.legacy.note)+'</p>':'')+resultHtml(c,eq)+'<button type="button" class="link-btn" data-action="eqc-edit" data-id="'+c.id+'">Edit</button> <button type="button" class="link-btn" data-action="eqc-del" data-id="'+c.id+'">Delete</button></div>';
   }).join('');
 }
-function read(id){return document.getElementById(id).value.trim();}
+function rerender(){var r=document.getElementById('eqc-root');if(r&&eqNow)r.innerHTML=inner(eqNow,undefined,(!eqNow.assetClass?'<p class="eqc-bad">Select the Asset type in General Information first.</p>':''));}
+function val(id){var e=document.getElementById('eqc-'+id);return e?e.value:undefined;}
+function readForm(){
+  if(!draft)return;var d=draft,pt=d.typeId;
+  ['name','typeId','config','designCode','methodId','materialId','tnom','ca'].forEach(function(k){var v=val(k);if(v!==undefined)d[k]=v;});
+  if(d.typeId!==pt){d.config='';d.designCode='';d.methodId='';d.inputs=d.inputs||{};}
+  var pOn=document.getElementById('eqc-pOn'),tOn=document.getElementById('eqc-tOn');
+  if(pOn){d.pOvOn=pOn.checked;if(d.pOvOn&&val('pv')!==undefined)d.pOv=val('pv');}
+  if(tOn){d.tOvOn=tOn.checked;if(d.tOvOn&&val('tv')!==undefined)d.tOv=val('tv');}
+  d.inputs=d.inputs||{};Array.prototype.forEach.call(document.querySelectorAll('[id^=eqc-in-]'),function(e){d.inputs[e.id.slice(7)]=e.value;});
+}
+document.addEventListener('change',function(e){
+  if(!draft||!e.target.id||e.target.id.indexOf('eqc-')!==0)return;
+  var id=e.target.id,before=Object.assign({},draft);readForm();
+  if(id==='eqc-config'||id==='eqc-designCode'){if(id==='eqc-config')draft.designCode='';draft.methodId='';}
+  if(id==='eqc-designCode')draft.methodId='';
+  rerender();
+});
+function blank(){return {id:'',name:'',typeId:'',config:'',designCode:'',methodId:'',materialId:'',tnom:'',ca:0,inputs:{},pOvOn:false,tOvOn:false,pOv:'',tOv:''};}
 function action(a,id,eq){
-  var list=all(),key=String(id||'').split(':'),c=list.filter(function(x){return x.id===key[0];})[0];msg='';
-  if(a==='eqc-new')open='new';
-  else if(a==='eqc-edit')open=id;
-  else if(a==='eqc-cancel')open=null;
+  var list=all(),c=list.filter(function(x){return x.id===id;})[0];msg='';
+  if(a==='eqc-new')draft=blank();
+  else if(a==='eqc-edit'){draft={id:c.id,name:c.name,typeId:c.typeId||'',config:c.config||'',designCode:c.designCode||'',methodId:c.methodId||'',materialId:c.materialId||'',tnom:c.tnom,ca:c.ca,inputs:Object.assign({},c.inputs),pOvOn:c.pOv!==null&&c.pOv!==undefined,tOvOn:c.tOv!==null&&c.tOv!==undefined,pOv:c.pOv===null||c.pOv===undefined?'':c.pOv,tOv:c.tOv===null||c.tOv===undefined?'':c.tOv};}
+  else if(a==='eqc-cancel')draft=null;
   else if(a==='eqc-save'){
-    var v={};FIELDS.forEach(function(f){var s=read('eqc-'+f[0]);v[f[0]]=f[2]==='num'?(s===''?null:Number(s)):s;});
-    var bad=!v.tag||!(v.D>0)||!(v.S>0)||!(v.E>0&&v.E<=1)||!(v.tnom>0)||(v.type==='pipe'&&(!(v.W>0&&v.W<=1)||v.Y===null));
-    if(bad){
-      /* keep the typed values on screen */
-      document.querySelector('.eqc-form').insertAdjacentHTML('beforeend','<span class="eqc-bad">Fill the * fields. E and W must be between 0 and 1.</span>');return false;
-    }
+    readForm();var d=draft;
+    if(!d.name.trim()||!d.typeId){msg='Component name and type are required.';return true;}
+    var t=L.type(d.typeId);
+    if(t.configs.length&&!d.config){msg='Select the configuration.';return true;}
+    if(!d.materialId){msg='Select a material from the Material Library.';return true;}
+    if(!(Number(d.tnom)>0)){msg='Nominal thickness must be above zero.';return true;}
+    if(d.ca!==''&&Number(d.ca)<0){msg='Corrosion allowance cannot be negative.';return true;}
+    if(list.some(function(x){return x.equipmentId===eq.id&&x.id!==d.id&&x.status!=='Inactive'&&x.name.toLowerCase()===d.name.trim().toLowerCase();})){msg='This asset already has a component with this name.';return true;}
+    var rec={equipmentId:eq.id,name:d.name.trim(),typeId:d.typeId,config:d.config||null,designCode:d.designCode||null,methodId:d.methodId||null,materialId:d.materialId,tnom:Number(d.tnom),ca:Number(d.ca)||0,inputs:d.inputs,pOv:d.pOvOn&&d.pOv!==''?Number(d.pOv):null,tOv:d.tOvOn&&d.tOv!==''?Number(d.tOv):null};
     if(c){
-      var ch=FIELDS.filter(function(f){return String(c[f[0]])!==String(v[f[0]]);}).map(function(f){return {label:f[0],from:c[f[0]],to:v[f[0]]};});
-      if(ch.length){c.revision=C.bump(c.revision);c.history.unshift({revision:c.revision,date:C.today(),changes:ch});for(var k in v)c[k]=v[k];}
-    }else{v.id=C.nextId('CMP',list);v.equipmentId=eq.id;v.status='Active';v.revision='01';v.history=[];v.readings=[];list.push(v);}
-    save(list);open=null;
+      var ch=Object.keys(rec).filter(function(k){return JSON.stringify(rec[k])!==JSON.stringify(c[k]);});
+      if(ch.length){c.revision=C.bump(c.revision);c.history=[{revision:c.revision,date:C.today(),changes:ch}].concat(c.history||[]);Object.assign(c,rec);delete c.legacy;}
+    }else{rec.id=C.nextId('CMP',list);rec.status='Active';rec.revision='01';rec.history=[];list.push(rec);c=rec;}
+    var r=compute(c,eq);c.calc=r.state==='ok'?{methodId:c.methodId,methodRev:r.trace.methodRev,t:r.t,treq:r.treq,date:C.today()}:null;
+    save(list);draft=null;
   }
-  else if(a==='eqc-read'){
-    var r={cml:read('cml-'+id),date:read('dt-'+id),t:Number(read('th-'+id))};
-    if(!r.cml||!r.date||!(r.t>0))msg='Reading needs CML ID, date and a thickness above zero.';
-    else if(r.date>C.today())msg='Reading date is in the future.';
-    else if(c.readings.some(function(x){return x.cml===r.cml&&x.date===r.date;}))msg='This CML already has a reading on that date.';
-    else{c.readings.push(r);save(list);}
-  }
-  else if(a==='eqc-unread'&&window.confirm('Remove this reading?')){
-    var old=c.readings.splice(Number(key[1]),1)[0];c.revision=C.bump(c.revision);
-    c.history.unshift({revision:c.revision,date:C.today(),changes:[{label:'Reading removed',from:old.cml+' '+old.date+' '+old.t,to:''}]});save(list);
-  }
-  else if(a==='eqc-del'&&window.confirm('Delete '+c.tag+'? It is kept as inactive.')){c.status='Inactive';save(list);}
+  else if(a==='eqc-del'&&window.confirm('Delete '+c.name+'? It is kept as inactive.')){c.status='Inactive';save(list);}
   return true;
 }
-window.CayaEqComp={html:html,action:action,count:function(id){return of(id).length;}};
+window.CayaEqComp={html:html,action:action,count:function(id){return mine(id).length;}};
 })();
-
 </script>
 <script>
 (function(){
