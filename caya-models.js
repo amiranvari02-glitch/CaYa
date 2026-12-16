@@ -123,11 +123,14 @@ M.allowableStress=function(matId,code,edition,tempC){
   var m=M.materials.find(matId);
   if(!m)return {ok:false,msg:'Material '+matId+' was not found in the Material Library.'};
   if(!code||!edition||tempC===null||tempC===undefined||isNaN(tempC))return {ok:false,msg:'Design code, edition and design temperature are required to read the allowable stress.'};
-  var rows=(m.stressTable||[]).filter(function(r){
-    return r.status==='Controlled'&&r.stress!==null&&r.temp!==null&&String(r.designCode||'').toLowerCase()===String(code).toLowerCase()&&String(r.edition||'').toLowerCase()===String(edition).toLowerCase();
-  }).sort(function(a,b){return a.temp-b.temp;});
-  var none='No Controlled allowable stress for '+m.title+' ('+code+', '+edition+') at '+tempC+' °C. Enter and verify it in the Material Library.';
-  if(!rows.length)return {ok:false,msg:none};
+  var ci=function(x){return String(x||'').trim().toLowerCase();},all=m.stressTable||[],name=M.matText(m);
+  var inCode=all.filter(function(r){return ci(r.designCode)===ci(code);}),inEd=inCode.filter(function(r){return ci(r.edition)===ci(edition);});
+  var rows=inEd.filter(function(r){return r.status==='Controlled'&&r.stress!==null&&r.stress!==undefined&&r.temp!==null&&r.temp!==undefined;}).sort(function(a,b){return a.temp-b.temp;});
+  var where=' Material Library > '+name+' > Allowable stress table.';
+  if(!all.length)return {ok:false,msg:'The material '+name+' has no allowable stress rows.'+where};
+  if(!inCode.length)return {ok:false,msg:'No allowable stress rows for design code '+code+'. Rows exist for: '+C.uniq(all.map(function(r){return r.designCode||'(no code)';})).join(', ')+'.'+where};
+  if(!inEd.length)return {ok:false,msg:'No allowable stress rows for '+code+' edition '+edition+'. Editions entered: '+C.uniq(inCode.map(function(r){return r.edition||'(none)';})).join(', ')+'.'+where};
+  if(!rows.length)return {ok:false,msg:'Rows for '+code+' '+edition+' exist but none is Controlled with a temperature and stress value. Verify them and set Status to Controlled.'+where};
   var hit=rows.filter(function(r){return r.temp===tempC;})[0];
   if(hit)return {ok:true,value:hit.stress,interpolated:false,source:hit.source};
   for(var i=0;i<rows.length-1;i++){
@@ -136,7 +139,7 @@ M.allowableStress=function(matId,code,edition,tempC){
       return {ok:true,value:a.stress+(b.stress-a.stress)*(tempC-a.temp)/(b.temp-a.temp),interpolated:true,source:'Interpolated between '+a.temp+' and '+b.temp+' °C'};
     }
   }
-  return {ok:false,msg:none+' The temperature is outside the verified range ('+rows[0].temp+' to '+rows[rows.length-1].temp+' °C).'};
+  return {ok:false,msg:'The design temperature '+tempC+' °C is outside the Controlled range of '+rows[0].temp+' to '+rows[rows.length-1].temp+' °C ('+code+' '+edition+'). Add a Controlled row that covers it; values are never extrapolated.'+where};
 };
 
 /* ---------- damage mechanisms ---------- */
