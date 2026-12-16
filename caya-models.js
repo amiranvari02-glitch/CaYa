@@ -247,8 +247,10 @@ M.EQ_GENERAL=[
     {key:'description',label:'Asset description / notes',type:'textarea',rows:4,wide:true,maxLength:1500,blank:'—',hint:'Free engineering notes, operating context, special inspection considerations.'}
   ]},
   {title:'Classification',fields:[
-    F_MATERIAL,
-    {key:'materialText',label:'Materials (free text)',type:'text',maxLength:80,hint:'Use when several materials apply, for example CS + SS.'},
+    /* material is defined on each component, not on the asset: kept hidden so existing values and references survive */
+    Object.assign({},F_MATERIAL,{hidden:true}),
+    {key:'materialText',label:'Materials (free text)',type:'text',maxLength:80,hidden:true},
+    {key:'legacyData',label:'Archived values of removed fields',type:'text',maxLength:400,hidden:true},
     {key:'inspectionCategory',label:'Inspection category',type:'text',maxLength:80,hint:'For example External / Internal.'},
     {key:'rbiCriticality',label:'RBI criticality',type:'select',options:M.lists.rbi}
   ]}
@@ -278,17 +280,22 @@ M.EQ_PROCESS=[
   ]}
 ];
 var CLASS_OF={'Vessel':'Fixed Static','Tower / Column':'Fixed Static','Exchanger':'Fixed Static','Reactor':'Fixed Static','Tank':'Fixed Static','Furnace / Heater':'Fixed Static','Piping':'Piping','Pump':'Rotating Equipment','Compressor':'Rotating Equipment'};
-M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Asset',nameKey:'tag',unique:['tag'],migrateVersion:'v2-asset',
+M.equipment=new C.Entity({key:'caya-equipment',prefix:'EQ',noun:'Asset',nameKey:'tag',unique:['tag'],migrateVersion:'v3-asset',
   migrate:function(x){
-    if('assetClass' in x)return x;
-    var y=Object.assign({},x),gone=[];
-    y.assetClass=CLASS_OF[x.equipmentType]||null;
-    /* the two removed fields keep their values in the revision history */
-    [['corrosionLoop','Corrosion loop'],['normalNoFlow','Normal no flow']].forEach(function(f){if(!C.isBlank(x[f[0]]))gone.push({label:f[1]+' (field removed)',from:String(x[f[0]]),to:'—'});delete y[f[0]];});
-    y.history=(x.history||[]).slice();
-    y.history.unshift({revision:x.revision||'01',date:C.today(),note:'Structure update: Asset type added, Design codes section added'+(y.assetClass?'.':'. Asset type could not be derived from the sub-type: select it when editing.'),changes:gone});
+    if('assetClass' in x&&'legacyData' in x)return x;
+    var y=Object.assign({},x),old={};
+    if(!('assetClass' in x))y.assetClass=CLASS_OF[x.equipmentType]||null;
+    /* the two removed fields are no longer shown anywhere; their values are kept in a hidden archive field */
+    [['corrosionLoop','Corrosion loop'],['normalNoFlow','Normal no flow']].forEach(function(f){if(!C.isBlank(x[f[0]]))old[f[1]]=String(x[f[0]]);delete y[f[0]];});
+    y.history=(x.history||[]).map(function(h){
+      var keep=(h.changes||[]).filter(function(c){if(/\(field removed\)$/.test(c.label)){old[c.label.replace(' (field removed)','')]=c.from;return false;}return true;});
+      return keep.length===(h.changes||[]).length?h:Object.assign({},h,{changes:keep});
+    });
+    y.legacyData=Object.keys(old).length?JSON.stringify(old):'';
+    if(!('assetClass' in x))y.history.unshift({revision:x.revision||'01',date:C.today(),note:'Structure update: Asset type added, Design codes section added'+(y.assetClass?'.':'. Asset type could not be derived from the sub-type: select it when editing.'),changes:[]});
     return y;
   },
+
   sections:M.EQ_GENERAL.concat(M.EQ_PROCESS),
   seed:function(){
     function e(id,tag,name,unit,area,type,ins,cat,rbi,cond,extra){return Object.assign({id:id,tag:tag,name:name,unit:unit,area:area,equipmentType:type,insulation:ins,inspectionCategory:cat,rbiCriticality:rbi,condition:cond,status:'Active',revision:'01',updated:d},extra||{});}

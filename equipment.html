@@ -158,7 +158,6 @@ var eq=C.crud({
     {label:'Area',render:function(r){return C.cell(F('area'),r.area);}},
     {label:'Type',render:function(r){return C.cell(F('equipmentType'),r.equipmentType);}},
     {label:'Service / Fluid',render:function(r){var n=r.serviceId?M.serviceName(r.serviceId):null;return n?esc(n):C.cell(F('serviceText'),r.serviceText);}},
-    {label:'Material',render:function(r){var m=r.materialId?M.materials.find(r.materialId):null;return m?esc(m.title):C.cell(F('materialText'),r.materialText);}},
     {label:'Insulation',render:function(r){return r.insulation?(r.insulation==='None'?'No':'Yes'):'<span class="nr">Not reported</span>';}},
     {label:'Inspection Category',render:function(r){return C.cell(F('inspectionCategory'),r.inspectionCategory);}},
     {label:'RBI Criticality',render:function(r){return C.cell(F('rbiCriticality'),r.rbiCriticality);}},
@@ -236,7 +235,7 @@ function generalTab(rec){
   return '<div class="two-col"><div>'+
     '<div class="panel"><div class="panel-head"><h3>General Information</h3><button class="secondary-btn" type="button" data-action="eq-edit-general" data-id="'+esc(rec.id)+'">Edit</button></div>'+pairs(['name','function','unit','area','assetClass','equipmentType','insulation','paintCoating','category','concernType'],rec)+'</div>'+
     '<div class="panel"><h3>Design Codes</h3>'+designCodesHtml(rec)+'</div>'+
-    '<div class="panel"><h3>Classification</h3>'+pairs(['materialId','materialText','inspectionCategory','rbiCriticality'],rec)+'</div></div><div>'+
+    '<div class="panel"><h3>Classification</h3>'+pairs(['inspectionCategory','rbiCriticality'],rec)+'</div></div><div>'+
     '<div class="panel"><h3>Asset Description</h3><div class="note-box">'+(rec.description?esc(rec.description):'<span class="nr">Free engineering notes / operating context / special inspection considerations.</span>')+'</div></div>'+
     '<div class="panel"><h3>Lifecycle &amp; Status</h3><dl class="pairs"><dt>Status</dt><dd>'+C.cell(F('condition'),rec.condition)+'</dd><dt>Revision</dt><dd>'+esc(rec.revision)+'</dd><dt>Last Update</dt><dd>'+esc(rec.updated||'-')+'</dd><dt>Owner</dt><dd>'+C.cell(F('owner'),rec.owner)+'</dd></dl></div></div></div>'+
     C.historyHtml(rec.history).replace('<h4>','<h4 style="margin-top:28px">');
